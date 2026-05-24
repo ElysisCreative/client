@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+/* geist-regular - latin */
+@font-face {
+  font-display: swap;
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/fonts/geist-v5-latin-regular.woff2") format("woff2");
+}
+/* geist-mono-regular - latin */
+@font-face {
+  font-display: swap;
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/fonts/geist-mono-v5-latin-regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Bruno Ace SC";
+  src: url("/fonts/bruno-ace-sc-v7-latin-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Geist", sans-serif;
+  --font-mono: "Geist Mono", monospace;
+  --font-brand: "Bruno Ace SC", monospace, "Courier New", Courier, monospace;
+
+  --animate-outline-pulse: outline-pulse 3s 1s infinite alternate linear;
+  @keyframes outline-pulse {
+    0% {
+      scale: 1;
+      opacity: 1;
+    }
+    60% {
+      scale: 1;
+      opacity: 1;
+    }
+    100% {
+      scale: 1.01;
+      opacity: 0.5;
+    }
+  }
+}
+
+/* default theme: dark */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Theme Colors (Dark Mode) */
+  --accent: oklch(64.4% 0.2417 27.44);
+  --accent-foreground: oklch(99.11% 0 0);
+  --background: oklch(12% 0.02 27.44);
+  --border: oklch(28% 0.02 27.44);
+  --danger: oklch(59.4% 0.2046 357.46);
+  --danger-foreground: oklch(99.11% 0 0);
+  --default: oklch(27.4% 0.02 27.44);
+  --default-foreground: oklch(99.11% 0 0);
+  --field-background: oklch(21.03% 0.04 27.44);
+  --field-foreground: oklch(99.11% 0.02 27.44);
+  --field-placeholder: oklch(70.5% 0.04 27.44);
+  --focus: oklch(64.4% 0.2417 27.44);
+  --foreground: oklch(99.11% 0.02 27.44);
+  --muted: oklch(70.5% 0.04 27.44);
+  --overlay: oklch(21.03% 0.04 27.44);
+  --overlay-foreground: oklch(99.11% 0.02 27.44);
+  --scrollbar: oklch(70.5% 0.02 27.44);
+  --segment: oklch(39.64% 0.02 27.44);
+  --segment-foreground: oklch(99.11% 0.02 27.44);
+  --separator: oklch(25% 0.02 27.44);
+  --success: oklch(73.29% 0.2012 123.64);
+  --success-foreground: oklch(21.03% 0.0059 123.64);
+  --surface: oklch(21.03% 0.04 27.44);
+  --surface-foreground: oklch(99.11% 0.02 27.44);
+  --surface-secondary: oklch(25.7% 0.03 27.44);
+  --surface-secondary-foreground: oklch(99.11% 0.02 27.44);
+  --surface-tertiary: oklch(27.21% 0.03 27.44);
+  --surface-tertiary-foreground: oklch(99.11% 0.02 27.44);
+  --warning: oklch(82.03% 0.1444 49.17);
+  --warning-foreground: oklch(21.03% 0.0059 49.17);
+
+  /* Border Radius */
+  --radius: 0.5rem;
+  --field-radius: 1rem;
+}
+
+[data-theme="light"] {
+  /* Theme Colors (Light Mode) */
+  --accent: oklch(64.4% 0.2417 27.44);
+  --accent-foreground: oklch(99.11% 0 0);
+  --background: oklch(97.02% 0.02 27.44);
+  --border: oklch(90% 0.02 27.44);
+  --danger: oklch(65.32% 0.2421 358.57);
+  --danger-foreground: oklch(99.11% 0 0);
+  --default: oklch(94% 0.02 27.44);
+  --default-foreground: oklch(21.03% 0.0059 27.44);
+  --field-background: oklch(100% 0.01 27.44);
+  --field-foreground: oklch(21.03% 0.02 27.44);
+  --field-placeholder: oklch(55.17% 0.04 27.44);
+  --focus: oklch(64.4% 0.2417 27.44);
+  --foreground: oklch(21.03% 0.02 27.44);
+  --muted: oklch(55.17% 0.04 27.44);
+  --overlay: oklch(100% 0.006 27.44);
+  --overlay-foreground: oklch(21.03% 0.02 27.44);
+  --scrollbar: oklch(87.1% 0.02 27.44);
+  --segment: oklch(100% 0.02 27.44);
+  --segment-foreground: oklch(21.03% 0.02 27.44);
+  --separator: oklch(92% 0.02 27.44);
+  --success: oklch(73.29% 0.2012 123.64);
+  --success-foreground: oklch(21.03% 0.0059 123.64);
+  --surface: oklch(100% 0.01 27.44);
+  --surface-foreground: oklch(21.03% 0.02 27.44);
+  --surface-secondary: oklch(95.24% 0.016 27.44);
+  --surface-secondary-foreground: oklch(21.03% 0.02 27.44);
+  --surface-tertiary: oklch(93.73% 0.016 27.44);
+  --surface-tertiary-foreground: oklch(21.03% 0.02 27.44);
+  --warning: oklch(78.19% 0.1648 45.16);
+  --warning-foreground: oklch(21.03% 0.0059 45.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html,
+body {
+  @apply bg-background text-foreground;
+}
+
+* {
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  scrollbar-color: var(--scrollbar) var(--background);
+}
+
+*[data-tauri-drag-region] {
+  app-region: drag;
+}
+
+.card--transparent:not(.flex-row) {
+  @apply h-fit p-0 gap-0 bg-background;
+
+  & > .card__header {
+    @apply p-4 bg-surface;
+  }
+  & > .card__content {
+    @apply p-4 border-x border-surface;
+  }
+  & > .card__content:last-child:not(:first-child) {
+    @apply border-b rounded-b-[inherit];
+  }
+  & > .card__content:first-child:last-child {
+    @apply border rounded-[inherit];
+  }
+  & > .card__footer {
+    @apply p-4 pt-0 border border-t-0 border-surface rounded-b-[inherit];
+  }
+}
+.card--transparent.flex-row {
+  @apply h-fit p-0 gap-0 bg-background;
+
+  & > .card__header {
+    @apply p-4 bg-surface;
+  }
+  & > .card__content {
+    @apply p-4 border-y border-surface;
+  }
+  & > .card__content:last-child:not(:first-child) {
+    @apply border-r rounded-r-[inherit];
+  }
+  & > .card__content:first-child:last-child {
+    @apply border rounded-[inherit];
+  }
+  & > .card__footer {
+    @apply p-4 pt-0 border border-l-0 border-surface rounded-r-[inherit];
+  }
+}
+
+.modal__dialog {
+  @apply p-0 bg-background;
+
+  & > .modal__header {
+    @apply p-6 bg-overlay;
+  }
+  & > .modal__body {
+    @apply m-0 p-6 border-x border-overlay;
+  }
+  & > .modal__body:last-child {
+    @apply border-b rounded-b-[inherit];
+  }
+  & > .modal__footer {
+    @apply mt-0 p-6 pt-5 border border-t-0 border-overlay rounded-b-[inherit];
+  }
+}
+
+.link:not(.button) {
+  @apply text-accent hover:text-accent/30 no-underline hover:underline;
+}
+
+.tabs__tab {
+  justify-content: start;
+}
+
+.button.instance-card {
+  @apply before:absolute
+    before:inset-0
+    before:rounded-3xl
+    before:outline-solid
+    before:outline-2
+    before:outline-transparent
+    before:outline-offset-8
+    before:transition-all
+    before:duration-250;
+
+  &:hover {
+    @apply before:outline-accent before:outline-offset-4 before:animate-outline-pulse;
+  }
+}
