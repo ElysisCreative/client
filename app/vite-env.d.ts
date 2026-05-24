@@ -1,0 +1,119 @@
+/// <reference types='vite/client' />
+
+interface Config {
+  params: {
+    "ignore-gpu-blocklist": boolean;
+    "hardware-acceleration": boolean;
+  };
+  game: {
+    detached: boolean;
+    minRAM: string;
+    maxRAM: string;
+    fullScreen: boolean;
+    directory: string;
+  };
+  app: {
+    "window-size": string;
+    "window-maximized": boolean;
+    animations?: boolean;
+    "animated-background": boolean;
+    "hide-on-launch": boolean;
+    "discord-rpc": boolean;
+  };
+  set: (key: string, value: any) => void;
+}
+
+interface AuthCodeData {
+  device_code: string;
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+  message: string;
+}
+
+interface Account {
+  type: "microsoft" | "offline";
+  minecraft: {
+    access_token: string;
+    client_token: string;
+    uuid: string;
+    name: string;
+    refresh_token: string;
+    user_properties: "{}";
+    meta: {
+      type: "Xbox";
+      access_token_expires_in: number;
+      demo: boolean;
+    };
+    xboxAccount: {
+      xuid: string;
+      gamertag: string;
+      ageGroup: string;
+    };
+    profile: {
+      skins: object[];
+      capes: object[];
+    };
+  };
+}
+
+type LoaderType = "fabric" | "forge" | "neoforge";
+type LoaderBuild = "latest" | (string & {});
+
+interface Instance {
+  id: string;
+  provider: string;
+  slug: string;
+  title: string;
+  description: string;
+  version: number;
+  minecraft_version: string;
+  server: string;
+  loader: {
+    type: LoaderType;
+    build: LoaderBuild;
+    enable: boolean;
+  };
+  hide: boolean;
+  locked: boolean;
+  code: string;
+  users: {
+    whitelist: string[];
+    noPremium: boolean;
+  };
+  icon: string;
+  landscape: string;
+  poster: string;
+  animation: string;
+  files?: RemoteFile[];
+}
+
+interface InstalledInstance {
+  id: string;
+  slug: string;
+  title: string;
+  minecraft_version: string;
+  loader_type: LoaderType;
+  loader_build: LoaderBuild;
+  icon?: string;
+  landscape?: string;
+}
+
+interface Provider {
+  id: string;
+  name: string;
+  icon?: (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
+  color?: string;
+}
+
+interface ProgressPayload {
+  values: [number, number];
+  method: "download" | "extract";
+  indeterminate: boolean;
+  data?: {
+    instanceId?: string;
+    mcVersion?: string;
+    javaVersion?: string;
+  };
+}
