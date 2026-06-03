@@ -204,6 +204,20 @@ body {
   }
 }
 
+.drawer__dialog {
+  @apply p-0 bg-background;
+
+  & > .drawer__header {
+    @apply px-6 py-4 bg-overlay;
+  }
+  & > .drawer__body {
+    @apply m-0 px-6 py-4 border-x border-overlay;
+  }
+  & > .drawer__footer {
+    @apply mt-0 px-6 py-4 border-x border-overlay;
+  }
+}
+
 .link:not(.button) {
   @apply text-accent hover:text-accent/30 no-underline hover:underline;
 }

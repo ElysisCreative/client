@@ -9,7 +9,7 @@ export default function SettingsModal() {
         <SettingsIcon className="size-5" />
       </Button>
       <Modal.Backdrop>
-        <Modal.Container size="cover">
+        <Modal.Container size="cover" className="pl-28">
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>

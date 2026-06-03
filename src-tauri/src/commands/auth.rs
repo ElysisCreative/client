@@ -219,18 +219,38 @@ async fn get_minecraft_profile(access_token: &str) -> Result<Value, String> {
   Ok(profile)
 }
 
+pub fn offline_uuid(username: &str) -> String {
+  // Deterministic UUID v3-style from username — enough for offline play.
+  let mut a = 0xcbf29ce484222325u64;
+  let mut b = 0x14650fb0739d0383u64;
+  for byte in username.bytes() {
+    a ^= byte as u64;
+    a = a.wrapping_mul(0x100000001b3);
+    b ^= a;
+    b = b.wrapping_mul(0x517cc1b727220a95);
+  }
+  format!(
+    "{:08x}-{:04x}-3{:03x}-{:04x}-{:012x}",
+    (b >> 32) as u32,
+    (b >> 16) as u16,
+    b as u16 & 0x0fff,
+    ((a >> 48) as u16 & 0x3fff) | 0x8000,
+    a & 0x0000_ffff_ffff_ffff
+  )
+}
+
 #[command]
 pub async fn login_offline(username: String) -> Result<Value, String> {
   Ok(json!({
       "type": "offline",
       "minecraft": {
           "name": username,
-          "uuid": "00000000-0000-0000-0000-000000000000"
+          "uuid": offline_uuid(&username)
       }
   }))
 }
 
-#[command]
-pub fn logout() {
-  println!("Sesion cerrada");
-}
+// #[command]
+// pub fn logout() {
+//   println!("Sesion cerrada");
+// }

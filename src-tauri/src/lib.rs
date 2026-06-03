@@ -26,12 +26,31 @@ pub struct ProgressPayload {
 pub enum ProgressMethod {
   Download,
   Extract,
+  Check,
+  Patch,
+}
+
+#[derive(Serialize, Clone)]
+pub struct DownloadSpeedPayload {
+  pub bps: f64,
+  #[serde(rename = "instanceId")]
+  pub instance_id: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct InstanceLogPayload {
+  #[serde(rename = "instanceId")]
+  pub instance_id: String,
+  #[serde(rename = "type")]
+  pub log_type: String,
+  pub content: String,
 }
 
 #[derive(Serialize, Clone)]
 pub struct ProgressData {
   #[serde(rename = "instanceId")]
   pub instance_id: Option<String>,
+  #[serde(rename = "mcVersion")]
   pub mc_version: Option<String>,
-  pub java_version: Option<String>,
+  pub kind: Option<String>,
 }

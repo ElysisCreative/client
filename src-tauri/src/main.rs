@@ -1,17 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-mod core;
 mod logger;
 mod state;
 
 use commands::auth::*;
 use commands::config::*;
+use commands::instance::*;
 use commands::modrinth::*;
 use commands::news::*;
 use commands::skin::*;
 use commands::*;
-use core::instance::*;
+use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager};
 
 fn main() {
@@ -35,11 +35,24 @@ fn main() {
     // .setup(|app| {
     //     Ok(())
     // })
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        let app_state = window.app_handle().state::<state::AppState>();
+        let has_running = !app_state.running.lock().unwrap().is_empty();
+        if has_running {
+          api.prevent_close();
+          window.hide().ok();
+          app_state.pending_exit.store(true, Ordering::Relaxed);
+        }
+      }
+    })
     .manage(state::AppState::new())
     .invoke_handler(tauri::generate_handler![
       create_instance,
       list_instances,
       launch_instance,
+      stop_instance,
+      get_running_instances,
       install_instance_files,
       install_instance_full,
       uninstall_instance,
@@ -55,7 +68,7 @@ fn main() {
       login_microsoft,
       login_offline,
       refresh_microsoft_token,
-      logout,
+      // logout,
       get_news,
       upload_skin_to_mojang,
       open_instance_folder,

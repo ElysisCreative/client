@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod config;
+pub mod instance;
 pub mod modrinth;
 pub mod news;
 pub mod skin;
