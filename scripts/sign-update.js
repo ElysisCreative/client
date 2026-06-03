@@ -70,8 +70,6 @@ if (process.argv[2] === "merge") {
 
 // ── per-platform sign + fragment mode ──────────────────────────────────────
 
-fs.mkdirSync("release", { recursive: true });
-
 const pub_date = new Date().toISOString();
 const p = process.platform;
 const platforms = {};
@@ -138,5 +136,5 @@ if (p === "win32") {
 }
 
 const fragment = { version, notes: "Auto update", pub_date, platforms };
-fs.writeFileSync("release/update-fragment.json", JSON.stringify(fragment, null, 2));
+fs.writeFileSync("update-fragment.json", JSON.stringify(fragment, null, 2));
 console.log(`\n✅ Fragmento listo (${Object.keys(platforms).join(", ")})`);

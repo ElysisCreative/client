@@ -96,7 +96,7 @@ jobs:
             target/release/bundle/appimage/*.AppImage.sig
             target/release/bundle/deb/*.deb
             target/release/bundle/rpm/*.rpm
-            release/update-fragment.json
+            update-fragment.json
 
   # ─────────────────────────────────────────────
   # macOS: DMG universal (x86_64 + aarch64)
@@ -150,7 +150,7 @@ jobs:
             target/universal-apple-darwin/release/bundle/dmg/*.dmg.sig
             target/release/bundle/dmg/*.dmg
             target/release/bundle/dmg/*.dmg.sig
-            release/update-fragment.json
+            update-fragment.json
 
   # ─────────────────────────────────────────────
   # Windows: NSIS exe
@@ -200,7 +200,7 @@ jobs:
           path: |
             target/release/bundle/nsis/*.exe
             target/release/bundle/nsis/*.exe.sig
-            release/update-fragment.json
+            update-fragment.json
 
   # ─────────────────────────────────────────────
   # Publish: une update.json y crea el GitHub Release
