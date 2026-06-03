@@ -45,7 +45,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxMzM1QzlERDMzMjhFMTMKUldRVGpqTFRuVnd6OFlMUlZqenVrYTZ0L21xREVDTE9GSHl6SE9DS096ZHJ4eFBqSjFvOVMrSzQK",
       "endpoints": [
-        "https://crysis-client-updater.YOUR_SUBDOMAIN.workers.dev/update/{{target}}/{{current_version}}"
+        "https://client-files.crysistudio.xyz/update/{{target}}/{{current_version}}"
       ]
     },
     "deep-link": {
