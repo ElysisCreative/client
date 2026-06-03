@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0-rc",
   "productName": "Crysis Client",
-  "version": "0.0.4",
+  "version": "0.0.1",
   "identifier": "CrysisClient",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -32,7 +32,7 @@
   "bundle": {
     "createUpdaterArtifacts": true,
     "active": true,
-    "targets": "all",
+    "targets": ["nsis", "deb", "rpm", "dmg"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -43,9 +43,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxMzM1QzlERDMzMjhFMTMKUldRVGpqTFRuVnd6OFlMUlZqenVrYTZ0L21xREVDTE9GSHl6SE9DS096ZHJ4eFBqSjFvOVMrSzQK",
       "endpoints": [
-        "https://cdn.stackedhost.crysistudio.xyz/modstack/release/latest/update.json"
+        "https://crysis-client-updater.YOUR_SUBDOMAIN.workers.dev/update/{{target}}/{{current_version}}"
       ]
     },
     "deep-link": {

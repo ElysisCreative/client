@@ -4,7 +4,7 @@ import { getRemote, useInstanceStore } from "~/stores/instanceStore";
 import { Button } from "@heroui/react";
 
 export default function Instance({ params }: Route.ComponentProps) {
-  const { provider, id } = params;
+  const { id } = params;
   const [loading, setLoading] = useState(false);
   const [instance, setInstance] = useState<Instance | null>(null);
 
@@ -18,24 +18,24 @@ export default function Instance({ params }: Route.ComponentProps) {
   }, [runningInstances]);
 
   const handleLaunch = () => {
-    if (!provider || !instance) return;
-    useInstanceStore.getState().launch(provider, instance.id);
+    if (!id) return;
+    useInstanceStore.getState().launch(id);
   };
 
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const instance = (await getRemote({ launcherId: provider!, id }))[0];
+      const instance = (await getRemote({ id }))[0];
       setInstance(instance || null);
       setLoading(false);
     })();
-  }, []);
+  }, [id]);
 
   if (loading) return <p>cargando</p>;
   if (!instance) return <p>wtf</p>;
 
   return (
-    <main className="p-4">
+    <main className="w-full p-4">
       <video
         src={instance.animation || undefined}
         poster={instance.landscape}

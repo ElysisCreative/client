@@ -12,7 +12,7 @@ export interface UserFetchedData {
 interface AuthState {
   selected: string | undefined;
   accounts: Map<string, Account>;
-  login: (type: "msa" | "offline") => void;
+  login: (type: "msa" | "offline", username?: string) => void;
   logout: (uuid: string) => void;
   select: (uuid: string) => void;
   getSelected: () => Account | undefined;
