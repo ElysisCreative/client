@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useInstanceStore } from "~/stores/instanceStore";
-import { PROVIDERS_LIST, PROVIDERS } from "~/data/providers.data";
+import {
+  PROVIDERS_LIST,
+  PROVIDERS,
+  type ProviderId,
+} from "~/data/providers.data";
 import { Button, Label, ListBox, Select, type Key } from "@heroui/react";
 
-export default function Index() {
+export default function Home() {
   const navigate = useNavigate();
 
   const remoteInstances = useInstanceStore((state) => state.remote);
@@ -13,10 +17,15 @@ export default function Index() {
   const [provider, setProvider] = useState<Key | null>(PROVIDERS_LIST[0].id);
   const handleProviderChange = (value: Key | null) => {
     setProvider(value);
-    if (PROVIDERS.has((value as string) || "")) {
-      useInstanceStore.getState().reload(value as string);
+    if (PROVIDERS.has((value as ProviderId) || "")) {
+      useInstanceStore.getState().reload(value as ProviderId);
     }
   };
+
+  useEffect(() => {
+    useInstanceStore.getState().init();
+    useInstanceStore.getState().reload(useInstanceStore.getState().provider);
+  }, []);
 
   return (
     <main className="flex-1">
@@ -59,9 +68,7 @@ export default function Index() {
               <Button
                 variant="ghost"
                 className="instance-card relative w-full h-auto mb-8 2xl:mb-9 p-0 flex-col items-start gap-0"
-                onPress={() =>
-                  navigate(`instance/${instance.provider}/${instance.id}`)
-                }
+                onPress={() => navigate(`instance/${instance.id}`)}
               >
                 <video
                   src={instance.animation || undefined}

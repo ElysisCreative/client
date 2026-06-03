@@ -1,13 +1,13 @@
 #![allow(dead_code)]
 
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
-
 use tauri::Emitter;
 use tauri::{command, AppHandle, State};
 
 use chrono::Utc;
-use crysis_client::{get_instances_dir, ProgressData, ProgressMethod::*, ProgressPayload};
+use crysis_client::{
+  get_instances_dir, get_meta_dir, DownloadSpeedPayload, ProgressData, ProgressMethod::*,
+  ProgressPayload,
+};
 use futures::stream::{self, StreamExt};
 use hex;
 use serde::{Deserialize, Serialize};
@@ -16,15 +16,29 @@ use sha2::Digest;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::{fs, path::PathBuf, process::Command};
+use std::{fs, path::PathBuf};
 use walkdir::WalkDir;
 
+use minecraft_java_rs_core::{
+  launcher::{events::LaunchEvent, options::LaunchOptions, Launcher},
+  models::minecraft::Authenticator,
+  models::minecraft::XboxAccount,
+};
+use tokio::sync::mpsc;
+
 use crate::commands::config::get_config;
-use crate::core::engine::install_engine;
-use crate::core::instance_manager::Instance;
+use crate::commands::auth::offline_uuid;
 use crate::ilog;
 use crate::ilog_err;
+use crate::state::instance_manager::Instance;
 use crate::state::AppState;
+
+use lazy_static::lazy_static;
+use regex::Regex;
+
+lazy_static! {
+  static ref MC_LOG_LEVEL_RE: Regex = Regex::new(r"\[([^\]/]+)/([A-Z]+)\]").unwrap();
+}
 
 #[derive(Debug, Deserialize)]
 struct ForgeVersionJson {
@@ -58,7 +72,6 @@ pub async fn get_instances(launcher_id: String) -> Result<Vec<Value>, String> {
 
 #[command]
 pub async fn get_instance(
-  launcher_id: String,
   id: Option<String>,
   slug: Option<String>,
   code: Option<String>,
@@ -75,7 +88,7 @@ pub async fn get_instance(
     return Err("No se especifico ninguna instancia".into());
   };
 
-  let url = format!("{}/{}/instance?{}", api_url, launcher_id, query);
+  let url = format!("{}/instance?{}", api_url, query);
 
   let client = reqwest::Client::new();
   let response = client.get(&url).send().await.map_err(|e| e.to_string())?;
@@ -94,23 +107,6 @@ pub async fn get_instance(
   let data = response.json::<Value>().await.map_err(|e| e.to_string())?;
 
   Ok(data)
-}
-
-fn offline_uuid(username: &str) -> String {
-  let name = format!("OfflinePlayer:{}", username);
-  let digest = md5::compute(name.as_bytes());
-  let mut bytes = digest.0;
-  bytes[6] = (bytes[6] & 0x0f) | 0x30;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-  format!(
-        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-        bytes[0], bytes[1], bytes[2], bytes[3],
-        bytes[4], bytes[5],
-        bytes[6], bytes[7],
-        bytes[8], bytes[9],
-        bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
-    )
 }
 
 fn build_classpath_exclude(
@@ -214,12 +210,11 @@ pub async fn launch_instance(
   instance_id: String,
   username: String,
   uuid: String,
-  token: String,
-  instance_code: Option<String>,
-  ignored_paths: Option<Vec<String>>,
+  access_token: String,
+  xbox_account: Option<XboxAccount>,
+  user_properties: Option<String>,
   state: State<'_, AppState>,
 ) -> Result<(), String> {
-  // Get config values
   let config = get_config();
   let game_config = config
     .get("game")
@@ -229,439 +224,210 @@ pub async fn launch_instance(
   let ram_min = game_config
     .get("ram_min")
     .and_then(|v| v.as_str())
-    .unwrap_or("512M");
+    .unwrap_or("512M")
+    .to_string();
   let ram_max = game_config
     .get("ram_max")
     .and_then(|v| v.as_str())
-    .unwrap_or("2048M");
+    .unwrap_or("2048M")
+    .to_string();
   let width = game_config
     .get("width")
     .and_then(|v| v.as_i64())
-    .unwrap_or(1280)
-    .to_string();
+    .map(|v| v as u32);
   let height = game_config
     .get("height")
     .and_then(|v| v.as_i64())
-    .unwrap_or(720)
-    .to_string();
+    .map(|v| v as u32);
   let fullscreen = game_config
     .get("fullscreen")
     .and_then(|v| v.as_bool())
     .unwrap_or(false);
 
-  // install remote files
-  install_instance_files(
-    app.clone(),
-    instance_id.clone(),
-    instance_code.clone(),
-    ignored_paths.clone(),
-    state.clone(),
-  )
-  .await?;
+  let running = state.running.clone();
+  let pending_exit = state.pending_exit.clone();
 
-  // install minecraft and loaders
-  let (
-    instance,
-    version,
-    loader,
-    instance_dir,
-    cache_assets,
-    java,
-    jar,
-    natives_dir,
-    base,
-    engine_libs,
-    cache_libs,
-    fabric_libs,
-    fabric_main_class,
-    parsed,
-  ) = install_engine(app.clone(), instance_id.clone(), state.clone()).await?;
+  let instance = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&instance_id)?
+  };
 
-  // prepare launch
-  let log_id = format!("{}-{}", instance.id, &instance.slug);
   ilog!(
-    &app,
-    &log_id,
-    "Lanzando '{}' | version={} | loader={}",
-    &instance.title,
-    version,
-    loader
+    "Lanzando '{}' | version={} | loader={:?}",
+    instance.title,
+    instance.minecraft_version,
+    instance.loader_type
   );
 
-  let is_offline = token.is_empty();
-  let user_type = if is_offline { "Legacy" } else { "msa" };
+  let is_offline = access_token.is_empty();
   let effective_token = if is_offline {
     "0".to_string()
   } else {
-    token.clone()
+    access_token
   };
   let effective_uuid = if is_offline {
     offline_uuid(&username)
   } else {
-    uuid.clone()
+    uuid
   };
 
-  ilog!(
-    &app,
-    &log_id,
-    "User type: {} | username: {} | uuid: {}",
-    user_type,
-    username,
-    effective_uuid
-  );
+  let auth = Authenticator {
+    access_token: effective_token,
+    name: username,
+    uuid: effective_uuid,
+    xbox_account: Some(xbox_account).unwrap(),
+    user_properties: Some(user_properties).unwrap(),
+    client_id: None,
+    client_token: None,
+  };
 
-  let mut cmd = Command::new(&java);
-  cmd.current_dir(&instance_dir);
-  cmd.arg(format!("-Xms{}", ram_min));
-  cmd.arg(format!("-Xmx{}", ram_max));
-  cmd.arg(format!(
-    "-Djava.library.path={}",
-    natives_dir.to_string_lossy()
-  ));
+  let loader_type =
+    instance
+      .loader_type
+      .as_deref()
+      .and_then(|lt: &str| match lt.to_lowercase().as_str() {
+        "fabric" => Some(minecraft_java_rs_core::models::loader::LoaderType::Fabric),
+        "forge" => Some(minecraft_java_rs_core::models::loader::LoaderType::Forge),
+        "neoforge" => Some(minecraft_java_rs_core::models::loader::LoaderType::NeoForge),
+        "quilt" => Some(minecraft_java_rs_core::models::loader::LoaderType::Quilt),
+        "legacyfabric" | "legacy_fabric" => {
+          Some(minecraft_java_rs_core::models::loader::LoaderType::LegacyFabric)
+        }
+        _ => None,
+      });
 
-  if loader == "forge" {
-    // launch forge loader
-    let versions_dir = base.join("versions");
+  let loader = minecraft_java_rs_core::launcher::options::LoaderConfig {
+    enable: loader_type.is_some(),
+    loader_type,
+    build: instance
+      .loader_build
+      .clone()
+      .unwrap_or_else(|| "latest".into()),
+    ..Default::default()
+  };
 
-    let forge_version_entry = fs::read_dir(&versions_dir)
-      .map_err(|e| e.to_string())?
-      .filter_map(Result::ok)
-      .find(|e| {
-        let name = e.file_name().to_string_lossy().to_string();
-        name.starts_with(&format!("{}-", version)) && name.contains("forge")
-      })
-      .ok_or_else(|| {
-        format!(
-          "No se encontro directorio de version Forge para {}. \
-                Asegurate de que Forge esta instalado correctamente.",
-          version
-        )
-      })?;
+  use minecraft_java_rs_core::launcher::options::{JavaOptions, MemoryConfig, ScreenConfig};
+  let options = LaunchOptions {
+    path: get_meta_dir(),
+    instance: Some(instance.path.to_string_lossy().into_owned()),
+    version: instance.minecraft_version.clone(),
+    authenticator: auth,
+    loader,
+    bypass_offline: is_offline,
+    memory: MemoryConfig {
+      min: ram_min,
+      max: ram_max,
+    },
+    screen: ScreenConfig {
+      width,
+      height,
+      fullscreen,
+    },
+    java: JavaOptions::default(),
+    timeout_secs: 30,
+    download_concurrency: 400,
+    verify: false,
+    verify_concurrency: 4,
+    game_args: vec![],
+    jvm_args: vec![],
+    url: None,
+    mcp: None,
+    intel_enabled_mac: false,
+    skip_bundle_check: true,
+  };
 
-    let forge_dir = forge_version_entry.path();
-    let forge_version_name = forge_dir.file_name().unwrap().to_string_lossy().to_string();
-    let forge_json_path = forge_dir.join(format!("{}.json", forge_version_name));
+  let (tx, mut rx) = mpsc::channel::<LaunchEvent>(512);
 
-    let forge_json_str = fs::read_to_string(&forge_json_path)
-      .map_err(|e| format!("No se pudo leer forge JSON: {}", e))?;
+  let app_ev = app.clone();
+  let app_ev2 = app.clone();
+  let running_ev = running.clone();
+  let pending_exit_ev = pending_exit.clone();
+  let id_ev = instance_id.clone();
+  let id_ev2 = instance_id.clone();
+  tokio::spawn(async move {
+    let mut log_buf: Vec<String> = Vec::new();
+    let mut exit_code: i32 = -1;
 
-    let forge_json: ForgeVersionJson = serde_json::from_str(&forge_json_str)
-      .map_err(|e| format!("No se pudo parsear forge JSON: {}", e))?;
-
-    let sep = if cfg!(windows) { ";" } else { ":" };
-    let engine_libs_str = engine_libs.to_string_lossy().to_string();
-
-    let has_module_path = forge_json
-      .arguments
-      .as_ref()
-      .and_then(|a| a.jvm.as_ref())
-      .map(|jvm| jvm.iter().any(|a| a.as_str() == Some("-p")))
-      .unwrap_or(false);
-
-    if has_module_path {
-      let mut module_path_jars: HashSet<String> = HashSet::new();
-      if let Some(args) = &forge_json.arguments {
-        if let Some(jvm_args) = &args.jvm {
-          let mut capture_next = false;
-          for arg in jvm_args {
-            if let Some(s) = arg.as_str() {
-              if capture_next {
-                let expanded = s
-                  .replace("${library_directory}", &engine_libs_str)
-                  .replace("${classpath_separator}", sep);
-                for jar_path in expanded.split(sep) {
-                  if let Some(fname) = PathBuf::from(jar_path).file_name() {
-                    module_path_jars.insert(fname.to_string_lossy().to_string());
-                  }
-                }
-                capture_next = false;
+    while let Some(event) = rx.recv().await {
+      match event {
+        LaunchEvent::Data(line) => {
+          log_buf.push(line.clone());
+          let log_type = MC_LOG_LEVEL_RE
+            .captures_iter(&line)
+            .find_map(|caps| {
+              let level = caps.get(2)?.as_str();
+              match level {
+                "DEBUG" => Some("debug"),
+                "WARN" => Some("warn"),
+                "ERROR" => Some("error"),
+                "FATAL" => Some("fatal"),
+                "INFO" => Some("info"),
+                _ => None,
               }
-              if s == "-p" {
-                capture_next = true;
-              }
-            }
-          }
+            })
+            .unwrap_or("info")
+            .to_string();
+          app_ev
+            .emit(
+              "instance-log",
+              crysis_client::InstanceLogPayload {
+                instance_id: id_ev.clone(),
+                log_type,
+                content: line,
+              },
+            )
+            .ok();
         }
-      }
-
-      if let Some(args) = &forge_json.arguments {
-        if let Some(jvm_args) = &args.jvm {
-          for arg in jvm_args {
-            if let Some(s) = arg.as_str() {
-              let expanded = s
-                .replace("${library_directory}", &engine_libs_str)
-                .replace("${classpath_separator}", sep)
-                .replace("${version_name}", &forge_version_name);
-              cmd.arg(expanded);
-            }
-          }
+        LaunchEvent::Close(code) => {
+          exit_code = code;
         }
-      }
-
-      let mut exclude = module_path_jars;
-      exclude.insert(format!("{}.jar", version));
-      exclude.insert(format!("{}-client-extra.jar", version));
-
-      for dir in &[&cache_libs, &engine_libs] {
-        if !dir.exists() {
-          continue;
+        LaunchEvent::Error(msg) => {
+          ilog_err!("[mc-core] {}", msg);
         }
-        for entry in WalkDir::new(dir).into_iter().filter_map(Result::ok) {
-          let path = entry.path();
-          if path.extension().map(|e| e == "jar").unwrap_or(false) {
-            let fname = path
-              .file_name()
-              .map(|f| f.to_string_lossy().to_string())
-              .unwrap_or_default();
-            if fname.contains("ForgeAutoRenamingTool") || fname.contains("installertools") {
-              exclude.insert(fname.clone());
-            }
-            if fname.starts_with("client-")
-              && (fname.contains("-extra") || fname.contains("-slim") || fname.contains("-srg"))
-            {
-              exclude.insert(fname);
-            }
-          }
-        }
-      }
-
-      for entry in WalkDir::new(&engine_libs)
-        .into_iter()
-        .filter_map(Result::ok)
-      {
-        let path = entry.path();
-        if path.extension().map(|e| e == "jar").unwrap_or(false) {
-          let fname = path
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_default();
-          if fname.starts_with("guava-") && (fname.contains("-jre") || fname.contains("-android")) {
-            let ver_str = fname
-              .replace("guava-", "")
-              .replace("-jre.jar", "")
-              .replace("-android.jar", "");
-            if let Ok(major) = ver_str.split('.').next().unwrap_or("0").parse::<u32>() {
-              if major < 30 {
-                exclude.insert(fname);
-              }
-            }
-          }
-        }
-      }
-
-      let classpath = build_classpath_no_jar(&[&cache_libs, &engine_libs], &exclude);
-      let argfile_content = format!("-cp\n{}\n{}", classpath, &forge_json.main_class);
-      let argfile_path = instance_dir.join(format!("forge_launch_{}.txt", instance_id));
-      fs::write(&argfile_path, &argfile_content)
-        .map_err(|e| format!("No se pudo escribir argfile: {}", e))?;
-      cmd.arg(format!("@{}", argfile_path.display()));
-    } else {
-      if let Some(args) = &forge_json.arguments {
-        if let Some(jvm_args) = &args.jvm {
-          for arg in jvm_args {
-            if let Some(s) = arg.as_str() {
-              if s.starts_with("-D") {
-                cmd.arg(s);
-              }
-            }
-          }
-        }
-      }
-
-      cmd.arg(format!("-DlibraryDirectory={}", engine_libs_str));
-
-      let mut exclude: HashSet<String> = HashSet::new();
-      exclude.insert(format!("{}.jar", version));
-      exclude.insert(format!("{}-client-extra.jar", version));
-
-      for dir in &[&cache_libs, &engine_libs] {
-        if !dir.exists() {
-          continue;
-        }
-        for entry in WalkDir::new(dir).into_iter().filter_map(Result::ok) {
-          let path = entry.path();
-          if path.extension().map(|e| e == "jar").unwrap_or(false) {
-            let fname = path
-              .file_name()
-              .map(|f| f.to_string_lossy().to_string())
-              .unwrap_or_default();
-            if fname.contains("ForgeAutoRenamingTool") || fname.contains("installertools") {
-              exclude.insert(fname.clone());
-            }
-            if fname.starts_with("client-")
-              && (fname.contains("-extra") || fname.contains("-slim") || fname.contains("-srg"))
-            {
-              exclude.insert(fname.clone());
-            }
-            if fname.starts_with("jopt-simple-") {
-              exclude.insert(fname);
-            }
-          }
-        }
-      }
-
-      let classpath = build_classpath_no_jar(&[&cache_libs, &engine_libs], &exclude);
-      let argfile_content = format!("-cp\n{}\n{}", classpath, &forge_json.main_class);
-      let argfile_path = instance_dir.join(format!("forge_launch_{}.txt", instance_id));
-      fs::write(&argfile_path, &argfile_content)
-        .map_err(|e| format!("No se pudo escribir argfile: {}", e))?;
-      cmd.arg(format!("@{}", argfile_path.display()));
-    }
-
-    cmd.args([
-      "--gameDir",
-      instance_dir.to_str().unwrap(),
-      "--assetsDir",
-      cache_assets.to_str().unwrap(),
-      "--assetIndex",
-      &parsed.asset_index.id,
-      "--username",
-      &username,
-      "--uuid",
-      &effective_uuid,
-      "--accessToken",
-      &effective_token,
-      "--userType",
-      user_type,
-      "--version",
-      &forge_version_name,
-      "--width",
-      &width,
-      "--height",
-      &height,
-    ]);
-
-    if let Some(args) = &forge_json.arguments {
-      if let Some(game_args) = &args.game {
-        for arg in game_args {
-          if let Some(s) = arg.as_str() {
-            cmd.arg(s);
-          }
-        }
-      }
-    }
-  } else if loader == "fabric" {
-    // launch fabric loader
-    let sep = if cfg!(windows) { ";" } else { ":" };
-    let mut cp_parts: Vec<String> = vec![jar.to_string_lossy().to_string()];
-
-    for dir in &[&cache_libs] {
-      if !dir.exists() {
-        continue;
-      }
-      for entry in WalkDir::new(dir).into_iter().filter_map(Result::ok) {
-        let path = entry.path();
-        if path.extension().map(|e| e == "jar").unwrap_or(false) {
-          cp_parts.push(path.to_string_lossy().to_string());
-        }
+        _ => {}
       }
     }
 
-    for lib_path in &fabric_libs {
-      if lib_path.exists() {
-        cp_parts.push(lib_path.to_string_lossy().to_string());
-      }
-    }
-
-    if engine_libs.exists() {
-      for entry in WalkDir::new(&engine_libs)
-        .into_iter()
-        .filter_map(Result::ok)
-      {
-        let path = entry.path();
-        if path.extension().map(|e| e == "jar").unwrap_or(false) {
-          let path_str = path.to_string_lossy().to_string();
-          if !cp_parts.contains(&path_str) {
-            cp_parts.push(path_str);
-          }
-        }
-      }
-    }
-
-    let classpath = cp_parts.join(sep);
-
-    let main_class = if fabric_main_class.is_empty() {
-      "net.fabricmc.loader.impl.launch.knot.KnotClient"
-    } else {
-      &fabric_main_class
+    // All events drained — safe to inspect the full log.
+    let is_last = {
+      let mut map = running_ev.lock().unwrap();
+      map.remove(&id_ev2);
+      map.is_empty()
     };
 
-    cmd.args([
-      "-cp",
-      &classpath,
-      main_class,
-      "--gameDir",
-      instance_dir.to_str().unwrap(),
-      "--assetsDir",
-      cache_assets.to_str().unwrap(),
-      "--assetIndex",
-      &parsed.asset_index.id,
-      "--username",
-      &username,
-      "--uuid",
-      &effective_uuid,
-      "--accessToken",
-      &effective_token,
-      "--userType",
-      user_type,
-      "--version",
-      &version,
-      "--width",
-      &width,
-      "--height",
-      &height,
-    ]);
-  } else {
-    // launch vanilla
-    let classpath = build_classpath_exclude(&[&cache_libs], &jar, &HashSet::new());
-    cmd.args([
-      "-cp",
-      &classpath,
-      "net.minecraft.client.main.Main",
-      "--gameDir",
-      instance_dir.to_str().unwrap(),
-      "--assetsDir",
-      cache_assets.to_str().unwrap(),
-      "--assetIndex",
-      &parsed.asset_index.id,
-      "--username",
-      &username,
-      "--uuid",
-      &effective_uuid,
-      "--accessToken",
-      &effective_token,
-      "--userType",
-      user_type,
-      "--version",
-      &version,
-      "--width",
-      &width,
-      "--height",
-      &height,
-    ]);
-  }
+    if Launcher::is_corrupt_crash(exit_code, &log_buf) {
+      app_ev2.emit("minecraft-corrupt", id_ev2.clone()).ok();
+    } else {
+      app_ev2.emit("minecraft-closed", id_ev2.clone()).ok();
+    }
 
-  if fullscreen {
-    cmd.arg("--fullscreen");
-  }
+    if is_last && pending_exit_ev.load(std::sync::atomic::Ordering::Relaxed) {
+      app_ev2.exit(0);
+    }
+  });
 
-  cmd
-    .stdin(std::process::Stdio::null())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::null());
+  ilog!("Lanzando Minecraft...");
 
-  ilog!(&app, &log_id, "Lanzando Minecraft...");
+  let mut child = Launcher::new(options)
+    .launch(tx.clone())
+    .await
+    .map_err(|e| e.to_string())?;
 
-  #[cfg(windows)]
-  cmd.creation_flags(0x08000000);
-  let mut child = cmd
-    .spawn()
-    .map_err(|e| format!("Error lanzando Minecraft: {}", e))?;
+  let (kill_tx, kill_rx) = tokio::sync::oneshot::channel::<()>();
+  running.lock().unwrap().insert(instance_id, kill_tx);
 
-  let app_clone = app.clone();
-  std::thread::spawn(move || {
-    let _ = child.wait();
-    app_clone.emit("minecraft-closed", instance_id.clone()).ok();
+  tokio::spawn(async move {
+    tokio::select! {
+      status = child.wait() => {
+        let code = status.ok().and_then(|s| s.code()).unwrap_or(-1);
+        let _ = tx.send(LaunchEvent::Close(code)).await;
+      }
+      _ = kill_rx => {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        let _ = tx.send(LaunchEvent::Close(-1)).await;
+      }
+    }
   });
 
   Ok(())
@@ -673,14 +439,13 @@ pub async fn install_instance_files(
   instance_id: String,
   instance_code: Option<String>,
   ignored_paths: Option<Vec<String>>,
+  force: bool,
   state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<Instance, String> {
   let instance = {
     let mut manager = state.instances.lock().unwrap();
     manager.get_instance(&instance_id).unwrap()
   };
-
-  let log_id = format!("{}-{}", instance.id, &instance.slug);
 
   let instance_dir = instance.path.clone();
   fs::create_dir_all(&instance_dir).ok();
@@ -711,16 +476,22 @@ pub async fn install_instance_files(
     .build()
     .unwrap_or_default();
 
-  let files: Vec<Value> = client
+  let response = client
     .get(&url)
     .send()
     .await
-    .map_err(|e| format!("Error fetching files: {}", e))?
+    .map_err(|e| format!("Error fetching files: {}", e))?;
+
+  if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+    return Err("401: No autorizado para acceder a los archivos de esta instancia".into());
+  }
+
+  let files: Vec<Value> = response
     .json()
     .await
     .map_err(|e| format!("Error parsing files JSON: {}", e))?;
 
-  ilog!(&app, &log_id, "Total archivos remotos: {}", files.len());
+  ilog!("Total archivos remotos: {}", files.len());
 
   let sorted_files = files.clone();
   let overrides = sorted_files
@@ -771,13 +542,34 @@ pub async fn install_instance_files(
   let mut modified_files: Vec<ManifestEntry> = Vec::new();
   let mut deleted_files: Vec<String> = Vec::new();
 
-  // snapshot local manifest for comparison
-  let local_snapshot: FilesManifest = {
+  // When force=true, build snapshot from actual disk hashes instead of the cached manifest.
+  let local_snapshot: FilesManifest = if force {
+    let mut disk_snapshot = FilesManifest::new();
+    for path in remote_map.keys() {
+      let full_path = instance_dir.join(path);
+      if full_path.exists() {
+        if let Ok((size, sha1, sha512)) = compute_file_hashes(&full_path) {
+          disk_snapshot.insert(
+            path.clone(),
+            ManifestEntry {
+              path: path.clone(),
+              size: Some(size),
+              sha1: Some(sha1),
+              sha512: Some(sha512),
+              updated_at: None,
+            },
+          );
+        }
+      }
+    }
+    disk_snapshot
+  } else {
     let m = local_files_manifest.lock().unwrap();
     m.clone()
   };
 
-  for (path, remote_entry) in &remote_map {
+  let check_total = remote_map.len();
+  for (check_idx, (path, remote_entry)) in remote_map.iter().enumerate() {
     match local_snapshot.get(path) {
       None => new_files.push(remote_entry.clone()),
       Some(local_entry) => {
@@ -814,6 +606,22 @@ pub async fn install_instance_files(
         }
       }
     }
+
+    app
+      .emit(
+        "instance-progress",
+        ProgressPayload {
+          values: [check_idx + 1, check_total.max(1)],
+          method: Check,
+          indeterminate: false,
+          data: Some(ProgressData {
+            instance_id: Some(instance_id.clone()),
+            mc_version: None,
+            kind: None,
+          }),
+        },
+      )
+      .ok();
   }
 
   for (path, _local_entry) in &local_snapshot {
@@ -826,8 +634,6 @@ pub async fn install_instance_files(
   }
 
   ilog!(
-    &app,
-    &log_id,
     "Diffs — new: {} | modified: {} | deleted: {}",
     new_files.len(),
     modified_files.len(),
@@ -840,12 +646,12 @@ pub async fn install_instance_files(
     if full_path.exists() {
       match fs::remove_file(&full_path) {
         Ok(_) => {
-          ilog!(&app, &log_id, "Deleted obsolete file: {}", path);
+          ilog!("Deleted obsolete file: {}", path);
           let mut m = local_files_manifest.lock().unwrap();
           m.remove(path);
         }
         Err(e) => {
-          ilog_err!(&app, &log_id, "Error deleting {}: {}", path, e);
+          ilog_err!("Error deleting {}: {}", path, e);
         }
       }
     } else {
@@ -882,11 +688,6 @@ pub async fn install_instance_files(
     save_manifest(&instance_dir, "files_manifest.json", &m);
   }
 
-  {
-    let m = local_files_manifest.lock().unwrap();
-    save_manifest(&instance_dir, "files_manifest.json", &m);
-  }
-
   // Download new and modified files with verification and retries
   let mut to_download: Vec<ManifestEntry> = Vec::new();
   to_download.extend(new_files.into_iter());
@@ -902,7 +703,6 @@ pub async fn install_instance_files(
   let client_task = client.clone();
   let instance_dir_task = instance_dir.clone();
   let app_task = app.clone();
-  let log_id_task = log_id.clone();
   let count_arc = Arc::new(count);
   let count_for_tasks = count_arc.clone();
   let instance_id_task = instance_id.clone();
@@ -912,7 +712,6 @@ pub async fn install_instance_files(
       let client = client_task.clone();
       let instance_dir = instance_dir_task.clone();
       let app = app_task.clone();
-      let log_id = log_id_task.clone();
       let remote_values = remote_values.clone();
       let manifest_arc = manifest_arc.clone();
       let count_ref = count_for_tasks.clone();
@@ -934,7 +733,7 @@ pub async fn install_instance_files(
           .map(|s| s.to_string());
 
         if dl_url_opt.is_none() {
-          ilog_err!(&app, &log_id, "No download URL for {}", path);
+          ilog_err!("No download URL for {}", path);
           count_ref.fetch_add(1, Ordering::Relaxed);
           return;
         }
@@ -983,54 +782,30 @@ pub async fn install_instance_files(
                             },
                           );
                           success = true;
-                          ilog!(&app, &log_id, "Downloaded and verified {}", path);
+                          ilog!("Downloaded and verified {}", path);
                         } else {
-                          ilog_err!(
-                            &app,
-                            &log_id,
-                            "Verification failed for {} (attempt {})",
-                            path,
-                            attempts
-                          );
+                          ilog_err!("Verification failed for {} (attempt {})", path, attempts);
                           let _ = fs::remove_file(&local_path);
                         }
                       }
                       Err(e) => {
-                        ilog_err!(&app, &log_id, "Hash compute error {}: {}", path, e);
+                        ilog_err!("Hash compute error {}: {}", path, e);
                         let _ = fs::remove_file(&local_path);
                       }
                     }
                   } else {
-                    ilog_err!(
-                      &app,
-                      &log_id,
-                      "Error writing file {} (attempt {})",
-                      path,
-                      attempts
-                    );
+                    ilog_err!("Error writing file {} (attempt {})", path, attempts);
                   }
                 }
-                Err(e) => ilog_err!(&app, &log_id, "Error bytes {}: {}", path, e),
+                Err(e) => ilog_err!("Error bytes {}: {}", path, e),
               }
             }
-            Err(e) => ilog_err!(
-              &app,
-              &log_id,
-              "Error downloading {}: {} (attempt {})",
-              path,
-              e,
-              attempts
-            ),
+            Err(e) => ilog_err!("Error downloading {}: {} (attempt {})", path, e, attempts),
           }
         }
 
         if !success {
-          ilog_err!(
-            &app,
-            &log_id,
-            "Failed to download/verify {} after attempts",
-            path
-          );
+          ilog_err!("Failed to download/verify {} after attempts", path);
         }
 
         let c = count_ref.fetch_add(1, Ordering::Relaxed) + 1;
@@ -1044,7 +819,7 @@ pub async fn install_instance_files(
               data: Some(ProgressData {
                 instance_id: Some(instance_id.clone()),
                 mc_version: Some("".to_string()),
-                java_version: Some("".to_string()),
+                kind: None,
               }),
             },
           )
@@ -1065,9 +840,9 @@ pub async fn install_instance_files(
             Ok(bytes) => {
               fs::write(&local_path, &bytes).ok();
             }
-            Err(e) => ilog_err!(&app, &log_id, "Error bytes overrides.zip: {}", e),
+            Err(e) => ilog_err!("Error bytes overrides.zip: {}", e),
           },
-          Err(e) => ilog_err!(&app, &log_id, "Error descargando overrides.zip: {}", e),
+          Err(e) => ilog_err!("Error descargando overrides.zip: {}", e),
         }
       }
     }
@@ -1083,7 +858,7 @@ pub async fn install_instance_files(
           data: Some(ProgressData {
             instance_id: Some(instance_id.clone()),
             mc_version: Some("".to_string()),
-            java_version: Some("".to_string()),
+            kind: None,
           }),
         },
       )
@@ -1101,13 +876,13 @@ pub async fn install_instance_files(
             data: Some(ProgressData {
               instance_id: Some(instance_id.clone()),
               mc_version: Some("".to_string()),
-              java_version: Some("".to_string()),
+              kind: None,
             }),
           },
         )
         .ok();
 
-      ilog!(&app, &log_id, "Extrayendo overrides.zip (diferencial)...");
+      ilog!("Extrayendo overrides.zip (diferencial)...");
 
       match fs::read(&local_path) {
         Ok(zip_bytes) => {
@@ -1129,7 +904,7 @@ pub async fn install_instance_files(
                       data: Some(ProgressData {
                         instance_id: Some(instance_id.clone()),
                         mc_version: Some("".to_string()),
-                        java_version: Some("".to_string()),
+                        kind: None,
                       }),
                     },
                   )
@@ -1147,12 +922,7 @@ pub async fn install_instance_files(
                   // read file bytes from zip
                   let mut data: Vec<u8> = Vec::new();
                   if std::io::copy(&mut zip_file, &mut data).is_err() {
-                    ilog_err!(
-                      &app,
-                      &log_id,
-                      "Error leyendo entry {} en overrides.zip",
-                      name
-                    );
+                    ilog_err!("Error leyendo entry {} en overrides.zip", name);
                     continue;
                   }
 
@@ -1160,20 +930,21 @@ pub async fn install_instance_files(
                   let s1 = hex::encode(sha1::Sha1::from(&data).digest().bytes());
                   let s512 = hex::encode(sha2::Sha512::digest(&data));
 
-                  // compare with local overrides manifest
-                  let is_same = if let Some(local_entry) = local_overrides_manifest.get(&name) {
-                    if let Some(rsha512) = local_entry.sha512.as_ref() {
-                      &s512 == rsha512
-                    } else if let Some(rsha1) = local_entry.sha1.as_ref() {
-                      &s1 == rsha1
-                    } else if let Some(rsize) = local_entry.size {
-                      rsize == size
+                  // compare with local overrides manifest (skipped when force=true)
+                  let is_same = !force
+                    && if let Some(local_entry) = local_overrides_manifest.get(&name) {
+                      if let Some(rsha512) = local_entry.sha512.as_ref() {
+                        &s512 == rsha512
+                      } else if let Some(rsha1) = local_entry.sha1.as_ref() {
+                        &s1 == rsha1
+                      } else if let Some(rsize) = local_entry.size {
+                        rsize == size
+                      } else {
+                        false
+                      }
                     } else {
                       false
-                    }
-                  } else {
-                    false
-                  };
+                    };
 
                   if is_same {
                     // keep existing file, record entry
@@ -1202,7 +973,7 @@ pub async fn install_instance_files(
                     );
                     seen.insert(name.clone());
                   } else {
-                    ilog_err!(&app, &log_id, "Error escribiendo override {}", name);
+                    ilog_err!("Error escribiendo override {}", name);
                   }
                 }
               }
@@ -1220,13 +991,13 @@ pub async fn install_instance_files(
               // save new overrides manifest
               save_manifest(&instance_dir, "overrides_manifest.json", &new_manifest);
 
-              ilog!(&app, &log_id, "overrides.zip procesado diferencialmente");
+              ilog!("overrides.zip procesado diferencialmente");
               fs::remove_file(&local_path).ok();
             }
-            Err(e) => ilog_err!(&app, &log_id, "Error abriendo overrides.zip: {}", e),
+            Err(e) => ilog_err!("Error abriendo overrides.zip: {}", e),
           }
         }
-        Err(e) => ilog_err!(&app, &log_id, "Error leyendo overrides.zip: {}", e),
+        Err(e) => ilog_err!("Error leyendo overrides.zip: {}", e),
       }
     }
   }
@@ -1237,17 +1008,11 @@ pub async fn install_instance_files(
     save_manifest(&instance_dir, "files_manifest.json", &m);
   }
 
-  ilog!(
-    &app,
-    &log_id,
-    "Instalacion completa: {}/{} archivos",
-    total,
-    total
-  );
+  ilog!("Instalacion completa: {}/{} archivos", total, total);
 
   app.emit("instance-done", instance_id).ok();
 
-  Ok(())
+  Ok(instance)
 }
 
 #[command]
@@ -1256,20 +1021,188 @@ pub async fn install_instance_full(
   instance_id: String,
   instance_code: Option<String>,
   ignored_paths: Option<Vec<String>>,
+  force: bool,
   state: State<'_, AppState>,
 ) -> Result<(), String> {
-  // install remote files
-  install_instance_files(
+  let instance = install_instance_files(
     app.clone(),
     instance_id.clone(),
     instance_code.clone(),
     ignored_paths.clone(),
+    force,
     state.clone(),
   )
   .await?;
 
-  // install minecraft and loaders
-  install_engine(app.clone(), instance_id.clone(), state.clone()).await?;
+  let loader_type =
+    instance
+      .loader_type
+      .as_deref()
+      .and_then(|lt| match lt.to_lowercase().as_str() {
+        "fabric" => Some(minecraft_java_rs_core::models::loader::LoaderType::Fabric),
+        "forge" => Some(minecraft_java_rs_core::models::loader::LoaderType::Forge),
+        "neoforge" => Some(minecraft_java_rs_core::models::loader::LoaderType::NeoForge),
+        "quilt" => Some(minecraft_java_rs_core::models::loader::LoaderType::Quilt),
+        "legacyfabric" | "legacy_fabric" => {
+          Some(minecraft_java_rs_core::models::loader::LoaderType::LegacyFabric)
+        }
+        _ => None,
+      });
+
+  let loader = minecraft_java_rs_core::launcher::options::LoaderConfig {
+    enable: loader_type.is_some(),
+    loader_type,
+    build: instance
+      .loader_build
+      .clone()
+      .unwrap_or_else(|| "latest".into()),
+    ..Default::default()
+  };
+
+  let auth = Authenticator {
+    access_token: "offline".into(),
+    name: "install".into(),
+    uuid: "00000000-0000-0000-0000-000000000001".into(),
+    xbox_account: None,
+    user_properties: None,
+    client_id: None,
+    client_token: None,
+  };
+
+  use minecraft_java_rs_core::launcher::options::{JavaOptions, MemoryConfig, ScreenConfig};
+  let options = LaunchOptions {
+    path: get_meta_dir(),
+    instance: Some(instance.path.to_string_lossy().into_owned()),
+    version: instance.minecraft_version.clone(),
+    authenticator: auth,
+    loader,
+    bypass_offline: true,
+    memory: MemoryConfig::default(),
+    screen: ScreenConfig::default(),
+    java: JavaOptions::default(),
+    timeout_secs: 30,
+    download_concurrency: 400,
+    verify: false,
+    verify_concurrency: 4,
+    game_args: vec![],
+    jvm_args: vec![],
+    url: None,
+    mcp: None,
+    intel_enabled_mac: false,
+    skip_bundle_check: !force,
+  };
+
+  let (tx, mut rx) = mpsc::channel::<LaunchEvent>(512);
+
+  let app_ev = app.clone();
+  let id_ev = instance_id.clone();
+  let mc_version_ev = instance.minecraft_version.clone();
+  tokio::spawn(async move {
+    while let Some(event) = rx.recv().await {
+      match event {
+        LaunchEvent::Progress {
+          downloaded,
+          total,
+          kind,
+        } => {
+          app_ev
+            .emit(
+              "minecraft-progress",
+              ProgressPayload {
+                values: [downloaded as usize, total.max(1) as usize],
+                method: Download,
+                indeterminate: false,
+                data: Some(ProgressData {
+                  instance_id: Some(id_ev.clone()),
+                  mc_version: Some(mc_version_ev.clone()),
+                  kind: Some(kind),
+                }),
+              },
+            )
+            .ok();
+        }
+        LaunchEvent::Extract(name) => {
+          app_ev
+            .emit(
+              "minecraft-progress",
+              ProgressPayload {
+                values: [0, 0],
+                method: Extract,
+                indeterminate: true,
+                data: Some(ProgressData {
+                  instance_id: Some(id_ev.clone()),
+                  mc_version: Some(mc_version_ev.clone()),
+                  kind: Some(name),
+                }),
+              },
+            )
+            .ok();
+        }
+        LaunchEvent::Check {
+          current,
+          total,
+          kind,
+        } => {
+          app_ev
+            .emit(
+              "minecraft-progress",
+              ProgressPayload {
+                values: [current as usize, total.max(1) as usize],
+                method: Check,
+                indeterminate: false,
+                data: Some(ProgressData {
+                  instance_id: Some(id_ev.clone()),
+                  mc_version: Some(mc_version_ev.clone()),
+                  kind: Some(kind),
+                }),
+              },
+            )
+            .ok();
+        }
+        LaunchEvent::Patch(msg) => {
+          app_ev
+            .emit(
+              "minecraft-progress",
+              ProgressPayload {
+                values: [0, 0],
+                method: Patch,
+                indeterminate: true,
+                data: Some(ProgressData {
+                  instance_id: Some(id_ev.clone()),
+                  mc_version: Some(mc_version_ev.clone()),
+                  kind: Some(msg),
+                }),
+              },
+            )
+            .ok();
+        }
+        LaunchEvent::Speed(bps) => {
+          app_ev
+            .emit(
+              "download-speed",
+              DownloadSpeedPayload {
+                bps,
+                instance_id: Some(id_ev.clone()),
+              },
+            )
+            .ok();
+        }
+        LaunchEvent::GameDownloadFinished => {
+          ilog_err!("GameDownloadFinished {}", id_ev.clone());
+          app_ev.emit("minecraft-done", id_ev.clone()).ok();
+        }
+        LaunchEvent::Error(msg) => {
+          ilog_err!("[mc-core] {}", msg);
+        }
+        _ => {}
+      }
+    }
+  });
+
+  Launcher::new(options)
+    .download_game(tx)
+    .await
+    .map_err(|e| e.to_string())?;
 
   Ok(())
 }
@@ -1335,7 +1268,6 @@ pub fn open_instance_folder(id: String) -> Result<(), String> {
 
 #[command]
 pub fn rebuild_instance_manifests(
-  app: AppHandle,
   instance_id: String,
   state: State<'_, AppState>,
 ) -> Result<(), String> {
@@ -1344,7 +1276,6 @@ pub fn rebuild_instance_manifests(
     manager.get_instance(&instance_id)?
   };
 
-  let log_id = format!("rebuild-{}", instance.id);
   let instance_dir = instance.path.clone();
   if !instance_dir.exists() {
     return Err(format!(
@@ -1353,12 +1284,7 @@ pub fn rebuild_instance_manifests(
     ));
   }
 
-  ilog!(
-    &app,
-    &log_id,
-    "Rebuilding manifests for instance {}",
-    instance_id
-  );
+  ilog!("Rebuilding manifests for instance {}", instance_id);
 
   let mut files_manifest: FilesManifest = HashMap::new();
 
@@ -1393,7 +1319,7 @@ pub fn rebuild_instance_manifests(
             );
           }
           Err(e) => {
-            ilog_err!(&app, &log_id, "Error hashing {}: {}", path.display(), e);
+            ilog_err!("Error hashing {}: {}", path.display(), e);
           }
         }
       }
@@ -1405,11 +1331,23 @@ pub fn rebuild_instance_manifests(
 
   // Do not create an empty overrides_manifest.json when no overrides.zip exists.
 
-  ilog!(
-    &app,
-    &log_id,
-    "Rebuild complete: {} entries",
-    files_manifest.len()
-  );
+  ilog!("Rebuild complete: {} entries", files_manifest.len());
   Ok(())
+}
+
+#[command]
+pub async fn stop_instance(instance_id: String, state: State<'_, AppState>) -> Result<(), String> {
+  let kill_tx = state
+    .running
+    .lock()
+    .unwrap()
+    .remove(&instance_id)
+    .ok_or_else(|| format!("La instancia '{}' no está en ejecución", instance_id))?;
+  let _ = kill_tx.send(());
+  Ok(())
+}
+
+#[command]
+pub fn get_running_instances(state: State<'_, AppState>) -> Vec<String> {
+  state.running.lock().unwrap().keys().cloned().collect()
 }

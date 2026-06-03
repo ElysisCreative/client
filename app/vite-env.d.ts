@@ -103,17 +103,28 @@ interface InstalledInstance {
 interface Provider {
   id: string;
   name: string;
-  icon?: (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
+  icon?: ((props: React.SVGProps<SVGSVGElement>) => JSX.Element) | null;
   color?: string;
+}
+
+interface DownloadSpeedPayload {
+  bps: number;
+  instanceId?: string;
 }
 
 interface ProgressPayload {
   values: [number, number];
-  method: "download" | "extract";
+  method: "download" | "extract" | "check" | "patch";
   indeterminate: boolean;
   data?: {
     instanceId?: string;
     mcVersion?: string;
-    javaVersion?: string;
+    kind?: string;
   };
+}
+
+interface InstanceLogPayload {
+  instanceId: string;
+  type: "info" | "debug" | "warn" | "error" | "fatal";
+  content: string;
 }

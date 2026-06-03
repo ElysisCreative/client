@@ -1,6 +1,6 @@
 import CrysisIsotipo from "~/components/icons/Isotipo";
 
-export const PROVIDERS_LIST: Provider[] = [
+export const PROVIDERS_LIST = [
   {
     id: "crysis-launcher",
     name: "Crysis Studio",
@@ -9,9 +9,17 @@ export const PROVIDERS_LIST: Provider[] = [
   {
     id: "ban-game-launcher",
     name: "Ban Game Studio",
+    icon: null,
+  },
+  {
+    id: "prime-launcher",
+    name: "Ban Game Studio",
+    icon: null,
   },
 ] as const;
 
-export const PROVIDERS: Map<string, Provider> = new Map(
+export type ProviderId = (typeof PROVIDERS_LIST)[number]["id"];
+
+export const PROVIDERS: Map<ProviderId, Provider> = new Map(
   PROVIDERS_LIST.map((p) => [p.id, p]),
 );

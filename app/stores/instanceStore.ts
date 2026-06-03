@@ -3,69 +3,95 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAuthStore } from "./authStore";
 import { toast } from "@heroui/react";
-import { PROVIDERS_LIST } from "~/data/providers.data";
+import {
+  PROVIDERS_LIST,
+  PROVIDERS,
+  type ProviderId,
+} from "~/data/providers.data";
 
 interface InstanceStore {
+  provider: ProviderId;
   remote: Instance[];
   installed: Map<string, InstalledInstance>;
   loading: boolean;
   running: string[];
   pendingLaunch: string[];
-  launch: (launcherId: string, id: string, code?: string) => Promise<boolean>;
+  getBy: ({ code }: { code?: string }) => Promise<boolean>;
+  launch: (id: string, code?: string) => Promise<boolean>;
   install: (
-    launcherId: string,
     id: string,
-    code?: string,
-  ) => Promise<Instance | null>;
+  ) => Promise<{ instance?: Instance; code?: string | null } | never>;
   remove: (id: string) => void;
-  reload: (launcherId: string) => Promise<void>;
+  reload: (launcherId: ProviderId) => Promise<void>;
   init: () => void;
 }
 
 let initialized = false;
 
 export const useInstanceStore = create<InstanceStore>((set, get) => ({
+  provider: PROVIDERS_LIST[0].id,
   remote: [],
   installed: new Map(),
   loading: false,
   running: [],
   pendingLaunch: [],
 
-  launch: async (launcherId: string, id: string) => {
+  getBy: async ({ code }) => {
+    if (!code) return false;
+    let remote = get().remote;
+    const instance = (await getRemote({ code }))[0];
+
+    if (!instance) {
+      toast.danger("Código incorrecto", {
+        description: "El código no coincidio con ninguna instancia existente",
+      });
+      return false;
+    }
+    if (!remote.some((i) => i.id === instance.id))
+      remote = [...remote, instance];
+
+    set({ remote });
+    return true;
+  },
+  launch: async (id: string) => {
     const account = useAuthStore.getState().getSelected();
     const accessToken = account?.minecraft?.access_token;
 
-    // if (!accessToken) {
-    //   toast("Inicia sesión para jugar");
-    //   return false;
-    // }
+    if (!accessToken) {
+      toast("Inicia sesión para jugar");
+      return false;
+    }
     set({ pendingLaunch: [...get().pendingLaunch, id] });
 
-    const instance = await get().install(launcherId, id);
+    const { instance } = await get().install(id);
     if (!instance) {
       set({ pendingLaunch: get().pendingLaunch.filter((s) => s !== id) });
       return false;
     }
 
-    // if (account.type === "offline" && !instance.users?.noPremium) {
-    //   set({ pendingLaunch: get().pendingLaunch.filter((s) => s !== id) });
-    //   toast("Inicia sesión para jugar", {
-    //     description: instance.users?.noPremium
-    //       ? "Esta instancia requiere iniciar con Microsoft."
-    //       : undefined,
-    //   });
-    //   return false;
-    // }
+    if (account.type === "offline" && !instance.users?.noPremium) {
+      set({ pendingLaunch: get().pendingLaunch.filter((s) => s !== id) });
+      toast("Inicia sesión para jugar", {
+        description: instance.users?.noPremium
+          ? "Esta instancia requiere iniciar con Microsoft."
+          : undefined,
+      });
+      return false;
+    }
 
     try {
       await invoke("launch_instance", {
         instanceId: instance.id,
-        // username: account.minecraft.name,
-        username: "testeo",
-        // uuid: account.minecraft.uuid,
-        uuid: "00000000-0000-0000-0000-000000000000",
-        // token: accessToken,
-        token: "none",
+        username: account.minecraft.name,
+        uuid: account.minecraft.uuid,
+        accessToken,
+        xboxAccount: account.minecraft.xboxAccount,
+        userProperties: account.minecraft.user_properties,
+      });
+
+      set({
+        pendingLaunch: get().pendingLaunch.filter((s) => s !== id),
+        running: [...get().running, id],
       });
     } catch (err) {
       console.error(err);
@@ -74,18 +100,16 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       });
       return false;
     }
-    set({
-      pendingLaunch: get().pendingLaunch.filter((s) => s !== id),
-      running: [...get().running, id],
-    });
     return true;
   },
-  install: async (launcherId: string, id: string) => {
+  install: async (id: string) => {
     const installed = get().installed;
     const isInstalled = installed.has(id);
-    const remote = (await getRemote({ launcherId, id }))[0];
+    const remote = (await getRemote({ id }))[0];
 
-    let code = localStorage.getItem(remote.id);
+    let sessionCode = sessionStorage.getItem(remote.id);
+    if (sessionCode) localStorage.setItem(remote.id, sessionCode);
+    let code = sessionCode || localStorage.getItem(remote.id);
     if (remote.locked && !code) {
       // pedir codigo
       code = prompt("codigo");
@@ -93,18 +117,18 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         toast("Código necesario", {
           description: `Necesitas el codigo para poder jugar ${remote.title}`,
         });
-        return null;
+        return {};
       }
-      const correct = Boolean((await getRemote({ launcherId, code }))[0]);
+      const correct = Boolean((await getRemote({ code }))[0]);
       if (!correct) {
         toast.danger("Código incorrecto", {
           description: `Necesitas el codigo para poder jugar ${remote.title}`,
         });
-        return null;
+        return {};
       }
     }
 
-    if (!isInstalled && !remote) return null;
+    if (!isInstalled && !remote) return {};
     let installedData = installed.get(id);
     const instance = {
       ...installedData,
@@ -130,7 +154,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       toast.danger("No se pudo instalar la instancia", {
         description: "Error inesperado durante el proceso de instalación",
       });
-      return null;
+      return {};
     }
 
     try {
@@ -138,15 +162,16 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         instanceId: instance.id,
         instanceCode: code,
         ignoredPaths: [],
+        force: false,
       });
     } catch (err) {
       console.error(err);
       toast.danger("No se pudo instalar la instancia", {
         description: "Error inesperado durante el proceso de instalación",
       });
-      return null;
+      return {};
     }
-    return instance;
+    return { instance, code };
   },
   remove: (id) => {
     const installed = get().installed;
@@ -157,8 +182,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       invoke("uninstall_instance", { id });
     } catch {}
   },
-  reload: async (launcherId: string) => {
-    set({ remote: [], loading: true });
+  reload: async (launcherId?: ProviderId) => {
+    set({ provider: launcherId, remote: [], loading: true });
 
     const listInstalled = (await invoke(
       "list_instances",
@@ -173,12 +198,22 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return;
     }
     initialized = true;
-    get().reload(PROVIDERS_LIST[0].id);
 
     listen<string>("minecraft-closed", (event) => {
       const instanceId = event.payload;
       set({
         running: get().running.filter((s) => s !== instanceId),
+      });
+    });
+
+    listen<string>("minecraft-corrupt", (event) => {
+      const instanceId = event.payload;
+      set({
+        running: get().running.filter((s) => s !== instanceId),
+      });
+      toast.danger("Instalación corrupta", {
+        description:
+          "Minecraft cerró inesperadamente por archivos dañados. Reinstala la instancia para solucionarlo.",
       });
     });
   },
@@ -192,28 +227,36 @@ export async function getRemote({
   code,
   cache = true,
 }: {
-  launcherId: string;
+  launcherId?: string;
   id?: string;
   code?: string;
   cache?: boolean;
 }): Promise<Instance[]> {
   // use optional cache when call to get a single instance
-  if (id && cache && instancesCache.has(`${launcherId}-${id}`)) {
-    return [instancesCache.get(`${launcherId}-${id}`)!];
+  if (id && cache && instancesCache.has(id)) {
+    return [instancesCache.get(id)!];
   }
 
-  const invokeFunc = id || code ? "get_instance" : "get_instances";
+  const invokeFunc = !launcherId ? "get_instance" : "get_instances";
+  if (!launcherId && !id && !code) return [];
+
   try {
     const result = (await invoke(invokeFunc, {
       launcherId,
       id,
       code,
     })) as Instance | Instance[];
-    const instances = Array.isArray(result) ? result : [result];
-    instances.forEach((i) => instancesCache.set(`${i.provider}-${i.id}`, i));
+    // do not allow instances that belong to other providers
+    const instances = (Array.isArray(result) ? result : [result])?.filter((i) =>
+      PROVIDERS.has(i.provider as ProviderId),
+    );
+    instances.forEach((i) => instancesCache.set(i.id, i));
     return instances;
   } catch (e) {
-    console.error(e);
+    console.error(
+      `Error al obtener instancia(s) con params { launcherId: ${launcherId}, id: ${id}, code: ${code} }`,
+      e,
+    );
     return [];
   }
 }

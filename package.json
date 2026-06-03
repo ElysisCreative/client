@@ -7,8 +7,8 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "typecheck": "react-router typegen && tsc",
-    "tauri": "tauri dev",
-    "release": "tauri build && node scripts/release.js"
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev"
   },
   "dependencies": {
     "@heroui/react": "^3.0.1",

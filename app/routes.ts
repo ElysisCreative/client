@@ -8,7 +8,7 @@ import {
 export default [
   layout("./layout.tsx", [
     index("./routes/home.tsx"),
-    route("instance/:provider/:id", "./routes/instance.tsx"),
+    route("instance/:id", "./routes/instance.tsx"),
     route("*", "./routes/NotFound.tsx"),
   ]),
 ] satisfies RouteConfig;
