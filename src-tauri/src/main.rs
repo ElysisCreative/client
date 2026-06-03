@@ -15,6 +15,12 @@ use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager};
 
 fn main() {
+  #[cfg(target_os = "linux")]
+  {
+    // Fixes blank window on certain GPU/driver combos under X11 and Wayland
+    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+  }
+
   tauri::Builder::default()
     .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
       if let Some(url) = argv.get(1) {
