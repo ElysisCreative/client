@@ -231,12 +231,12 @@ jobs:
           tag_name: v${{ needs.check-version.outputs.version }}
           generate_release_notes: true
           files: |
-            artifacts/linux-artifacts/*.AppImage
-            artifacts/linux-artifacts/*.AppImage.sig
-            artifacts/linux-artifacts/*.deb
-            artifacts/linux-artifacts/*.rpm
-            artifacts/windows-artifacts/*.exe
-            artifacts/windows-artifacts/*.exe.sig
-            artifacts/macos-artifacts/*.dmg
-            artifacts/macos-artifacts/*.dmg.sig
+            artifacts/linux-artifacts/**/*.AppImage
+            artifacts/linux-artifacts/**/*.AppImage.sig
+            artifacts/linux-artifacts/**/*.deb
+            artifacts/linux-artifacts/**/*.rpm
+            artifacts/windows-artifacts/**/*.exe
+            artifacts/windows-artifacts/**/*.exe.sig
+            artifacts/macos-artifacts/**/*.dmg
+            artifacts/macos-artifacts/**/*.dmg.sig
             artifacts/update.json
