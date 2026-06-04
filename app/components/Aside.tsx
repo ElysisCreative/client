@@ -60,8 +60,8 @@ export default function Aside() {
         </ul>
         <div className="flex flex-col items-center gap-2">
           <DLProgress />
-          <SettingsModal />
           <Accounts />
+          {/* <SettingsModal /> */}
         </div>
       </nav>
     </aside>
