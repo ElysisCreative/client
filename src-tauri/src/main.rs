@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+#[cfg(target_os = "linux")]
+mod linux_appimage;
 mod logger;
 mod state;
 
@@ -15,15 +17,21 @@ use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager};
 
 fn main() {
+  // Fixes the AppImage blank window on Wayland by preloading the system
+  // libwayland-client.so (re-execs once). Must run before any GTK/WebKit init.
+  //
+  // NOTE: Do NOT set WEBKIT_DISABLE_DMABUF_RENDERER=1. It "fixes" the blank window
+  // too, but on WebKitGTK 2.52 + Wayland it forces a broken AcceleratedBackingStore
+  // path that SIGSEGVs the whole app whenever WebKit enters accelerated compositing
+  // mode (opening a second webview, showing a toast/modal, etc.). It was the root
+  // cause of every "freeze"/crash here.
   #[cfg(target_os = "linux")]
-  {
-    // Fixes blank window on certain GPU/driver combos under X11 and Wayland
-    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-  }
+  linux_appimage::ensure_system_wayland_preload();
 
   tauri::Builder::default()
     .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
       if let Some(url) = argv.get(1) {
+        commands::auth::handle_oauth_deeplink(app, url);
         app.emit("deep-link", url).ok();
       }
       if let Some(window) = app.get_webview_window("main") {
@@ -38,10 +46,8 @@ fn main() {
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_log::Builder::new().build())
     .plugin(tauri_plugin_shell::init())
-    // .setup(|app| {
-    //     Ok(())
-    // })
     .on_window_event(|window, event| {
+      if window.label() != "main" { return; }
       if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         let app_state = window.app_handle().state::<state::AppState>();
         let has_running = !app_state.running.lock().unwrap().is_empty();
@@ -51,6 +57,38 @@ fn main() {
           app_state.pending_exit.store(true, Ordering::Relaxed);
         }
       }
+    })
+    .setup(|app| {
+      // Build the `main` window in code (it's marked `"create": false` in
+      // tauri.conf.json so it isn't auto-created) only to attach an
+      // on_navigation handler: external http/https links are opened in the
+      // system browser instead of hijacking the app's own webview. The config
+      // entry stays the single source of truth for size/title/theme/etc.
+      let win_config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned()
+        .expect("missing `main` window config");
+
+      tauri::WebviewWindowBuilder::from_config(app.handle(), &win_config)?
+        .on_navigation(|url| {
+          let host = url.host_str().unwrap_or("");
+          // Internal navigations (tauri://, dev server, asset:// …) load in-app;
+          // anything else over http/https opens externally and is blocked here.
+          let is_external = matches!(url.scheme(), "http" | "https")
+            && !matches!(host, "localhost" | "127.0.0.1" | "tauri.localhost");
+          if is_external {
+            let _ = open::that(url.as_str());
+            return false;
+          }
+          true
+        })
+        .build()?;
+
+      Ok(())
     })
     .manage(state::AppState::new())
     .invoke_handler(tauri::generate_handler![
@@ -72,8 +110,12 @@ fn main() {
       get_config,
       get_system_ram,
       login_microsoft,
+      login_microsoft_devicecode,
+      cancel_microsoft_devicecode,
       login_offline,
-      refresh_microsoft_token,
+      refresh_account,
+      get_minecraft_profile,
+      get_skin_face,
       // logout,
       get_news,
       upload_skin_to_mojang,
