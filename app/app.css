@@ -219,7 +219,7 @@ body {
 }
 
 .link:not(.button) {
-  @apply text-accent hover:text-accent/30 no-underline hover:underline;
+  @apply text-accent hover:text-accent-hover no-underline hover:underline;
 }
 
 .tabs__tab {

@@ -24,7 +24,6 @@ interface Config {
 }
 
 interface AuthCodeData {
-  device_code: string;
   user_code: string;
   verification_uri: string;
   expires_in: number;
@@ -32,28 +31,34 @@ interface AuthCodeData {
   message: string;
 }
 
+interface MinecraftSkin {
+  id?: string;
+  state?: string;
+  url?: string;
+  variant?: string;
+  alias?: string;
+  base64?: string;
+}
+
 interface Account {
   type: "microsoft" | "offline";
   minecraft: {
-    access_token: string;
-    client_token: string;
+    access_token?: string;
+    client_token?: string;
     uuid: string;
     name: string;
-    refresh_token: string;
-    user_properties: "{}";
-    meta: {
-      type: "Xbox";
-      access_token_expires_in: number;
-      demo: boolean;
-    };
-    xboxAccount: {
+    refresh_token?: string;
+    access_token_expires_at?: number;
+    user_properties?: "{}";
+    xboxAccount?: {
       xuid: string;
       gamertag: string;
       ageGroup: string;
     };
-    profile: {
-      skins: object[];
-      capes: object[];
+    profile?: {
+      skins: MinecraftSkin[];
+      capes: MinecraftSkin[];
+      avatar?: string;
     };
   };
 }

@@ -1,0 +1,202 @@
+import { create } from "zustand";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { toast } from "@heroui/react";
+
+export interface UserFetchedData {
+  username: string;
+  id: string;
+  raw_id: string;
+  skin_texture: string;
+  avatar: string;
+}
+
+interface AuthState {
+  selected: string | undefined;
+  accounts: Map<string, Account>;
+  deviceCodeData: AuthCodeData | null;
+  cancelDeviceCode: () => Promise<void>;
+  login: (
+    type: "msa" | "msa_devicecode" | "offline",
+    username?: string,
+  ) => Promise<void>;
+  logout: (uuid: string) => void;
+  select: (uuid: string) => Promise<void>;
+  getSelected: () => Account | undefined;
+  init: () => Promise<void>;
+}
+
+let initialized = false;
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  selected: undefined,
+  accounts: new Map(),
+  deviceCodeData: null,
+
+  cancelDeviceCode: async () => {
+    await invoke("cancel_microsoft_devicecode");
+  },
+  login: async (
+    type: "msa" | "msa_devicecode" | "offline",
+    username?: string,
+  ) => {
+    try {
+      switch (type) {
+        case "msa":
+          await invoke("login_microsoft");
+          break;
+        case "msa_devicecode":
+          const codeData = await invoke<AuthCodeData>(
+            "login_microsoft_devicecode",
+          );
+          set({ deviceCodeData: codeData });
+          break;
+        case "offline":
+          await invoke("login_offline", { username });
+          break;
+        default:
+          break;
+      }
+    } catch (e) {
+      console.error(e);
+      toast.danger("Ocurrió un error durante el inicio de sesión", {
+        description: String(e),
+      });
+    }
+  },
+  logout: (uuid: string) => {
+    if (!uuid) return;
+    let selected = get().selected;
+    const accounts = get().accounts;
+    accounts.delete(uuid);
+
+    if (selected === uuid)
+      selected = accounts.values().next().value?.minecraft.uuid;
+    set({ selected, accounts });
+    saveAccounts({ selected, accounts });
+  },
+  select: async (uuid) => {
+    const accounts = get().accounts;
+    const selectedAcc = accounts.get(uuid);
+
+    if (selectedAcc) {
+      set({ selected: uuid });
+
+      const updated = (await refreshMicrosoftToken(selectedAcc)) || selectedAcc;
+      accounts.set(uuid, updated);
+      set({ selected: uuid, accounts });
+      saveAccounts({ selected: uuid, accounts });
+    }
+  },
+  getSelected: () => {
+    return get().accounts.get(get().selected || "");
+  },
+  init: async () => {
+    if (initialized) {
+      console.warn("useAuthStore is already initialized");
+      return;
+    }
+    initialized = true;
+
+    const storedSelected = localStorage.getItem("accountSelected");
+    const storedAccounts = JSON.parse(
+      localStorage.getItem("accounts") || "[]",
+    ) as Account[];
+
+    const accounts = new Map(
+      storedAccounts.map((acc) => [acc.minecraft.uuid, acc]),
+    );
+    const selected =
+      storedSelected && accounts.has(storedSelected)
+        ? storedSelected
+        : undefined;
+    set({ selected, accounts });
+
+    if (selected) {
+      const selectedAcc = accounts.get(selected)!;
+      const updated = (await refreshMicrosoftToken(selectedAcc)) || selectedAcc;
+      accounts.set(updated.minecraft.uuid, updated);
+
+      set({ selected, accounts });
+      saveAccounts({ selected, accounts });
+    }
+
+    listen<{ ok: boolean; data?: Account; error?: string }>(
+      "login_result",
+      (event) => {
+        const payload = event.payload;
+        if (payload.error) {
+          toast.danger("Ocurrió un error durante el inicio de sesión", {
+            description: payload.error,
+          });
+          return;
+        }
+        if (!payload.ok || !payload.data) {
+          toast.danger("Inicio de sesión fallido", {
+            description: "No se recibieron datos de la cuenta",
+          });
+          return;
+        }
+
+        const accounts = get().accounts;
+        accounts.set(payload.data.minecraft.uuid, payload.data);
+        set({ accounts });
+        get().select(payload.data.minecraft.uuid);
+      },
+    );
+  },
+}));
+
+const refreshMicrosoftToken = async (old: Account): Promise<Account | null> => {
+  if (!old || old.type !== "microsoft") return null;
+
+  const refreshToken = old.minecraft.refresh_token;
+  if (!refreshToken) return null;
+
+  try {
+    const result = await invoke<{
+      refreshed: boolean;
+      account?: Account;
+      profile?: {
+        name: string;
+        uuid: string;
+        skins: MinecraftSkin[];
+        capes: MinecraftSkin[];
+        avatar: string;
+      };
+    }>("refresh_account", {
+      accessToken: old.minecraft.access_token,
+      refreshToken,
+      accessTokenExpiresAt: old.minecraft.access_token_expires_at,
+    });
+    if (result.refreshed) return result.account!;
+
+    const profile = result.profile!;
+    return {
+      ...old,
+      minecraft: {
+        ...old.minecraft,
+        name: profile?.name,
+        profile: {
+          skins: profile.skins,
+          capes: profile.capes,
+          avatar: profile.avatar,
+        },
+      },
+    };
+  } catch (e) {
+    console.error("Error refrescando token:", e);
+    return null;
+  }
+};
+
+const saveAccounts = ({
+  selected,
+  accounts,
+}: {
+  selected?: string;
+  accounts: Map<string, Account>;
+}) => {
+  localStorage.setItem("accountSelected", selected || "");
+  localStorage.setItem("accounts", JSON.stringify([...accounts.values()]));
+};

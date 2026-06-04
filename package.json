@@ -6,10 +6,10 @@
   "packageManager": "pnpm@11.0.8",
   "scripts": {
     "build": "react-router build",
-    "dev": "react-router dev",
+    "dev:frontend": "react-router dev",
     "typecheck": "react-router typegen && tsc",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev"
+    "dev": "tauri dev"
   },
   "dependencies": {
     "@heroui/react": "^3.0.1",
@@ -24,6 +24,7 @@
     "@tauri-apps/plugin-updater": "^2.10.1",
     "isbot": "^5.1.40",
     "lucide-react": "^1.16.0",
+    "qrjs": "^0.2.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router": "^7.15.1",

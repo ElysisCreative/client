@@ -26,8 +26,8 @@ use minecraft_java_rs_core::{
 };
 use tokio::sync::mpsc;
 
-use crate::commands::config::get_config;
 use crate::commands::auth::offline_uuid;
+use crate::commands::config::get_config;
 use crate::ilog;
 use crate::ilog_err;
 use crate::state::instance_manager::Instance;
