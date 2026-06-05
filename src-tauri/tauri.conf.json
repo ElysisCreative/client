@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0-rc",
   "productName": "Crysis Client",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "identifier": "CrysisClient",
   "build": {
     "beforeDevCommand": "pnpm dev:frontend",
     "beforeBuildCommand": "pnpm build",
-    "frontendDist": "../build",
+    "frontendDist": "../build/client",
     "devUrl": "http://localhost:5173"
   },
   "app": {
