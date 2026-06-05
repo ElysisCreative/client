@@ -5,8 +5,9 @@ import { SettingsIcon } from "lucide-react";
 export default function SettingsModal() {
   return (
     <Modal>
-      <Button variant="tertiary" size="lg" isIconOnly>
+      <Button variant="tertiary" fullWidth>
         <SettingsIcon className="size-5" />
+        Configuración
       </Button>
       <Modal.Backdrop>
         <Modal.Container size="cover" className="pl-28">

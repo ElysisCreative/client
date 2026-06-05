@@ -1,6 +1,14 @@
 import { useNavigate } from "react-router";
 import { useInstanceStore, getRemote } from "~/stores/instanceStore";
-import { Button, Input, Label, Modal, TextField, toast } from "@heroui/react";
+import {
+  Button,
+  Input,
+  Label,
+  Modal,
+  TextField,
+  toast,
+  Tooltip,
+} from "@heroui/react";
 import { ArrowRightIcon, PlusCircleIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -25,9 +33,14 @@ export default function GetByCode() {
 
   return (
     <Modal>
-      <Button variant="ghost" size="lg" isIconOnly>
-        <PlusCircleIcon className="size-5" />
-      </Button>
+      <Tooltip delay={0}>
+        <Button variant="ghost" size="lg" isIconOnly>
+          <PlusCircleIcon className="size-5" />
+        </Button>
+        <Tooltip.Content placement="right" offset={8} className="bg-default">
+          <p className="text-sm">Colocar código</p>
+        </Tooltip.Content>
+      </Tooltip>
       <Modal.Backdrop>
         <Modal.Container>
           <Modal.Dialog>

@@ -35,6 +35,7 @@ export default function Home() {
         </h1>
         <p className="sr-only">Página principal: selector de instancias</p>
         <Select
+          aria-label="Seleccionar proveedor de instancias"
           placeholder="Selecciona un proveedor"
           value={provider}
           onChange={handleProviderChange}
@@ -47,11 +48,15 @@ export default function Home() {
           <Select.Popover>
             <ListBox>
               {PROVIDERS_LIST.map((provider) => (
-                <ListBox.Item key={provider.id} id={provider.id}>
-                  <Label className="flex items-center gap-1">
+                <ListBox.Item
+                  key={provider.id}
+                  id={provider.id}
+                  textValue={provider.name}
+                >
+                  <div className="flex items-center gap-1">
                     {provider.icon && <provider.icon className="size-4" />}
-                    {provider.name}
-                  </Label>
+                    <Label>{provider.name}</Label>
+                  </div>
                   <ListBox.ItemIndicator />
                 </ListBox.Item>
               ))}

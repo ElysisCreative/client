@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { useAuthStore } from "~/stores/authStore";
 import { Button, Link, Modal, useOverlayState } from "@heroui/react";
+import { QRCodeSVG } from "qrcode.react";
 
 export default function DeviceCodeModal() {
   const deviceCodeData = useAuthStore((state) => state.deviceCodeData);
+  const cancelDeviceCode = useAuthStore((state) => state.cancelDeviceCode);
   const modalState = useOverlayState();
 
   useEffect(() => {
@@ -14,24 +16,48 @@ export default function DeviceCodeModal() {
   return (
     <Modal.Backdrop
       isOpen={modalState.isOpen}
-      onOpenChange={modalState.setOpen}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) cancelDeviceCode();
+        modalState.setOpen(isOpen);
+      }}
     >
-      <Modal.Container>
-        <Modal.Dialog className="">
+      <Modal.Container size="cover" className="ml-18">
+        <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
-            <Modal.Heading>Iniciar sesión Microsoft</Modal.Heading>
+            <Modal.Heading>Iniciar sesión con device code</Modal.Heading>
           </Modal.Header>
-          <Modal.Body>
-            <p>
-              Para iniciar sesión, abra la página{" "}
-              <Link href={deviceCodeData?.verification_uri}>
-                {deviceCodeData?.verification_uri}
-              </Link>{" "}
-              e introduzca el código{" "}
-              <span className="select-text!">{deviceCodeData?.user_code}</span>{" "}
-              para autenticarse.
-            </p>
+          <Modal.Body className="grid grid-cols-2">
+            {deviceCodeData ? (
+              <>
+                <div>
+                  <p className="text-base">
+                    Para iniciar sesión, abra la siguiente página en un
+                    navegador donde pueda iniciar con su cuenta de Microsoft, e
+                    introduzca el código para autenticarse.
+                  </p>
+                  <Link
+                    href={deviceCodeData.verification_uri}
+                    className="my-2 text-base"
+                  >
+                    {deviceCodeData.verification_uri}
+                  </Link>
+                  <p className="select-text! text-xl font-mono tracking-wider text-center font-bold">
+                    {deviceCodeData.user_code}
+                  </p>
+                </div>
+                <div className="">
+                  <QRCodeSVG
+                    value={deviceCodeData.verification_uri}
+                    className="w-auto h-full mx-auto p-4 bg-white rounded-lg"
+                  />
+                </div>
+              </>
+            ) : (
+              <p className="text-center">
+                No se han encontrado datos de autenticación
+              </p>
+            )}
           </Modal.Body>
           <Modal.Footer>
             <Button slot="close" variant="tertiary">
