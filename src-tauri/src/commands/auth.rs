@@ -31,7 +31,8 @@ fn emit_login_progress(app: &tauri::AppHandle, step: &str) {
 }
 
 pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
-  if !url.starts_with(REDIRECT_URI_DEEPLINK) {
+  println!("[handle_oauth_deeplink] received url: {}", url);
+  if !url.starts_with("crysisclient://auth") {
     return;
   }
 
