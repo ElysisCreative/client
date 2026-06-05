@@ -31,6 +31,7 @@ fn main() {
   tauri::Builder::default()
     .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
       if let Some(url) = argv.get(1) {
+        println!("[deep-link] calling handle_oauth_deeplink with url: {}", url);
         commands::auth::handle_oauth_deeplink(app, url);
         app.emit("deep-link", url).ok();
       }
