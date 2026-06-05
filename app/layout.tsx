@@ -13,10 +13,10 @@ export default function Layout() {
   useEffect(() => {
     useAuthStore.getState().init();
 
-    window.addEventListener("contextmenu", preventContextMenu);
-    return () => {
-      window.removeEventListener("contextmenu", preventContextMenu);
-    };
+    // window.addEventListener("contextmenu", preventContextMenu);
+    // return () => {
+    //   window.removeEventListener("contextmenu", preventContextMenu);
+    // };
   }, []);
 
   return (
