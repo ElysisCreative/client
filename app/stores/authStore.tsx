@@ -62,6 +62,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       toast.danger("Ocurrió un error durante el inicio de sesión", {
         description: String(e),
       });
+
+      if (type === "msa_devicecode") {
+        set({ deviceCodeData: null });
+      }
     }
   },
   logout: (uuid: string) => {
@@ -140,10 +144,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         const accounts = get().accounts;
         accounts.set(payload.data.minecraft.uuid, payload.data);
-        set({ accounts });
+        set({
+          accounts,
+          selected: payload.data.minecraft.uuid,
+          deviceCodeData: null,
+        });
         get().select(payload.data.minecraft.uuid);
       },
     );
+
+    const steps: Record<string, string> = {
+      xbl: "Autenticando con Xbox Live...",
+      xsts: "Verificando cuenta Xbox...",
+      mc_login: "Iniciando sesión en Minecraft...",
+      profile: "Obteniendo perfil...",
+    };
+    listen<{ step: string }>("login_progress", ({ payload }) => {
+      const msg = steps[payload.step] ?? payload.step;
+      toast(msg);
+    });
   },
 }));
 

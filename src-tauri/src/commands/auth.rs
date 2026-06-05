@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{command, Emitter, Manager};
 
 const CLIENT_ID: &str = "09944520-8ecd-45b4-955d-264697e427db";
-const REDIRECT_URI_DEEPLINK: &str = "crysisclient://auth";
+const REDIRECT_URI_DEEPLINK: &str = "https://crysistudio.xyz/client-auth/callback";
 const REFRESH_BUFFER: i64 = 7200; // 2 hours (seconds) before token expire
 
 static PKCE_VERIFIER: Mutex<Option<String>> = Mutex::new(None);
@@ -21,6 +21,12 @@ static DEVICE_SESSION: AtomicU64 = AtomicU64::new(0);
 fn emit_login_result(app: &tauri::AppHandle, payload: serde_json::Value) {
   if let Some(w) = app.get_webview_window("main") {
     w.emit("login_result", payload).ok();
+  }
+}
+
+fn emit_login_progress(app: &tauri::AppHandle, step: &str) {
+  if let Some(w) = app.get_webview_window("main") {
+    w.emit("login_progress", json!({ "step": step })).ok();
   }
 }
 
@@ -65,7 +71,7 @@ pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
       let verifier = PKCE_VERIFIER.lock().unwrap().take().unwrap_or_default();
       let (ms_access_token, ms_refresh_token) =
         exchange_code(&code, REDIRECT_URI_DEEPLINK, &verifier).await?;
-      build_account(&ms_access_token, &ms_refresh_token).await
+      build_account(&app, &ms_access_token, &ms_refresh_token).await
     }
     .await;
 
@@ -236,7 +242,7 @@ async fn poll_device_token(
     let access = json["access_token"].as_str().map(|s| s.to_string());
     let refresh = json["refresh_token"].as_str().map(|s| s.to_string());
     match (access, refresh) {
-      (Some(access), Some(refresh)) => break build_account(&access, &refresh).await,
+      (Some(access), Some(refresh)) => break build_account(&app, &access, &refresh).await,
       _ => break Err("Respuesta de token sin access/refresh".into()),
     }
   };
@@ -254,6 +260,7 @@ async fn poll_device_token(
 
 #[command]
 pub async fn refresh_account(
+  app: tauri::AppHandle,
   access_token: String,
   refresh_token: String,
   access_token_expires_at: Option<i64>,
@@ -276,7 +283,8 @@ pub async fn refresh_account(
                 "name": profile["name"],
                 "uuid": profile["id"],
                 "skins": profile["skins"],
-                "capes": profile["capes"]
+                "capes": profile["capes"],
+                "avatar": profile["avatar"]
             }
         }));
       }
@@ -314,7 +322,7 @@ pub async fn refresh_account(
     .ok_or("No refresh_token")?
     .to_string();
 
-  let account = build_account(&new_ms_access, &new_ms_refresh).await?;
+  let account = build_account(&app, &new_ms_access, &new_ms_refresh).await?;
 
   Ok(json!({
       "refreshed": true,
@@ -366,9 +374,10 @@ async fn exchange_code(
   Ok((access_token, refresh_token))
 }
 
-async fn build_account(ms_access_token: &str, ms_refresh_token: &str) -> Result<Value, String> {
+async fn build_account(app: &tauri::AppHandle, ms_access_token: &str, ms_refresh_token: &str) -> Result<Value, String> {
   let client = Client::new();
 
+  emit_login_progress(app, "xbl");
   // XBL authentication
   let xbl: Value = client
     .post("https://user.auth.xboxlive.com/user/authenticate")
@@ -394,6 +403,7 @@ async fn build_account(ms_access_token: &str, ms_refresh_token: &str) -> Result<
     .ok_or("No UHS")?
     .to_string();
 
+  emit_login_progress(app, "xsts");
   // XSTS for Minecraft and Xbox account in parallel
   let xsts_mc_body = json!({
       "Properties": { "SandboxId": "RETAIL", "UserTokens": [&xbl_token] },
@@ -445,6 +455,7 @@ async fn build_account(ms_access_token: &str, ms_refresh_token: &str) -> Result<
     .ok_or("No ageGroup")?
     .to_string();
 
+  emit_login_progress(app, "mc_login");
   // Minecraft login
   let mc_login: Value = client
     .post("https://api.minecraftservices.com/authentication/login_with_xbox")
@@ -467,6 +478,7 @@ async fn build_account(ms_access_token: &str, ms_refresh_token: &str) -> Result<
     .as_secs() as i64;
   let mc_expires_at = now + mc_expires_in as i64;
 
+  emit_login_progress(app, "profile");
   let profile = fetch_minecraft_profile(&mc_access_token).await?;
 
   // client_token: hash of access token + timestamp → 32 hex chars
@@ -490,7 +502,8 @@ async fn build_account(ms_access_token: &str, ms_refresh_token: &str) -> Result<
           },
           "profile": {
               "skins": profile["skins"],
-              "capes": profile["capes"]
+              "capes": profile["capes"],
+              "avatar": profile["avatar"]
           }
       }
   }))
