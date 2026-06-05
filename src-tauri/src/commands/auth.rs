@@ -38,7 +38,7 @@ pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
   let code = query.split('&').find_map(|pair| {
     let (k, v) = pair.split_once('=')?;
     if k == "code" {
-      Some(v.to_string())
+      Some(urlencoding::decode(v).map(|s| s.into_owned()).unwrap_or_else(|_| v.to_string()))
     } else {
       None
     }
@@ -47,14 +47,14 @@ pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
   let oauth_error = query.split('&').find_map(|pair| {
     let (k, v) = pair.split_once('=')?;
     if k == "error" {
-      Some(v.to_string())
+      Some(urlencoding::decode(v).map(|s| s.into_owned()).unwrap_or_else(|_| v.to_string()))
     } else {
       None
     }
   });
 
   let app = app.clone();
-  tokio::spawn(async move {
+  tauri::async_runtime::spawn(async move {
     let result: Result<Value, String> = async {
       let code = code.ok_or_else(|| {
         oauth_error
@@ -346,7 +346,13 @@ async fn exchange_code(
 
   let json: Value = res.json().await.map_err(|e| e.to_string())?;
 
-  println!("{}", json);
+  if let Some(err) = json.get("error").and_then(|e| e.as_str()) {
+    let desc = json
+      .get("error_description")
+      .and_then(|d| d.as_str())
+      .unwrap_or("");
+    return Err(format!("OAuth error: {} — {}", err, desc));
+  }
 
   let access_token = json["access_token"]
     .as_str()
