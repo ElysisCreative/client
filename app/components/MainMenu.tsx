@@ -1,37 +1,29 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useAuthStore } from "~/stores/authStore";
 import {
-  Dropdown,
-  Modal,
   Button,
   TextField,
   Label,
-  Input,
   useOverlayState,
-  Tooltip,
   Drawer,
-  SwitchIcon,
-  Select,
   Avatar,
-  ListBox,
   Description,
   Popover,
   InputGroup,
   IconChevronDown,
+  Tooltip,
 } from "@heroui/react";
 import {
-  ArrowDownUpIcon,
-  ArrowLeftIcon,
   ArrowRightIcon,
   LogInIcon,
-  LogOutIcon,
   PlusCircleIcon,
   Trash2Icon,
   UserRoundIcon,
 } from "lucide-react";
 import MicrosoftIcon from "./icons/MicrosoftIcon";
+import SettingsModal from "./SettingsModal";
 
-export default function Accounts() {
+export default function MainMenu() {
   const selectedUUID = useAuthStore((state) => state.selected);
   const selectedAcc = useMemo(() => {
     return useAuthStore.getState().getSelected();
@@ -70,28 +62,35 @@ export default function Accounts() {
 
   return (
     <Drawer>
-      <Button
-        variant="tertiary"
-        size="lg"
-        isIconOnly
-        className="ring-2 ring-accent hover:ring-surface-tertiary"
-      >
-        {selectedAcc ? (
-          <Avatar>
-            <Avatar.Image src={selectedAcc.minecraft.profile?.avatar} />
-            <Avatar.Fallback>
-              {selectedAcc.minecraft.name.slice(0, 2)}
-            </Avatar.Fallback>
-          </Avatar>
-        ) : (
-          <UserRoundIcon className="size-5" />
-        )}
-      </Button>
+      <Tooltip delay={0}>
+        <Button
+          variant={selectedAcc ? "ghost" : "tertiary"}
+          size="lg"
+          isIconOnly
+          className="ring-2 ring-accent hover:ring-surface-tertiary"
+        >
+          {selectedAcc ? (
+            <Avatar size="sm">
+              <Avatar.Image
+                src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
+              />
+              <Avatar.Fallback>
+                {selectedAcc.minecraft.name.slice(0, 2)}
+              </Avatar.Fallback>
+            </Avatar>
+          ) : (
+            <UserRoundIcon className="size-5" />
+          )}
+        </Button>
+        <Tooltip.Content placement="right" offset={8} className="bg-default">
+          <p className="text-sm">Cuenta y configuración</p>
+        </Tooltip.Content>
+      </Tooltip>
       <Drawer.Backdrop>
         <Drawer.Content placement="left" className="ml-18">
           <Drawer.Dialog>
             <Drawer.Header>
-              <Drawer.Heading>Cuentas</Drawer.Heading>
+              <Drawer.Heading>Crysis Client</Drawer.Heading>
             </Drawer.Header>
             <Drawer.Body className="flex flex-col gap-y-3">
               {selectedAcc && (
@@ -104,9 +103,9 @@ export default function Accounts() {
                     className="group h-auto py-2 pl-3 pr-2.5 justify-between bg-field rounded-field data-[pressed=true]:transform-none"
                   >
                     <div className="flex items-center gap-2">
-                      <Avatar>
+                      <Avatar size="sm">
                         <Avatar.Image
-                          src={selectedAcc.minecraft.profile?.avatar}
+                          src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
                         />
                         <Avatar.Fallback>
                           {selectedAcc.minecraft.name.slice(0, 2)}
@@ -137,9 +136,9 @@ export default function Accounts() {
                                 selectPopoverState.close();
                               }}
                             >
-                              <Avatar>
+                              <Avatar size="sm">
                                 <Avatar.Image
-                                  src={acc.minecraft.profile?.avatar}
+                                  src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
                                 />
                                 <Avatar.Fallback>
                                   {acc.minecraft.name.slice(0, 2)}
@@ -241,6 +240,9 @@ export default function Accounts() {
                   </Popover.Dialog>
                 </Popover.Content>
               </Popover>
+              <div className="mt-auto pt-4">
+                <SettingsModal />
+              </div>
             </Drawer.Body>
           </Drawer.Dialog>
         </Drawer.Content>
