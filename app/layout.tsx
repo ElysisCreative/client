@@ -6,17 +6,17 @@ import Aside from "./components/Aside";
 import DeviceCodeModal from "./components/DeviceCodeModal";
 
 export default function Layout() {
-  const preventContextMenu = (e: PointerEvent) => {
-    e.preventDefault();
+  const preventContextMenu = async (e: PointerEvent) => {
+    if (location.origin === "file://") e.preventDefault();
   };
 
   useEffect(() => {
     useAuthStore.getState().init();
 
-    // window.addEventListener("contextmenu", preventContextMenu);
-    // return () => {
-    //   window.removeEventListener("contextmenu", preventContextMenu);
-    // };
+    window.addEventListener("contextmenu", preventContextMenu);
+    return () => {
+      window.removeEventListener("contextmenu", preventContextMenu);
+    };
   }, []);
 
   return (

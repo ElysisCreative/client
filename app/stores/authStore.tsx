@@ -62,10 +62,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       toast.danger("Ocurrió un error durante el inicio de sesión", {
         description: String(e),
       });
-
-      if (type === "msa_devicecode") {
-        set({ deviceCodeData: null });
-      }
     }
   },
   logout: (uuid: string) => {
@@ -128,6 +124,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     listen<{ ok: boolean; data?: Account; error?: string }>(
       "login_result",
       (event) => {
+        set({ deviceCodeData: null });
         const payload = event.payload;
         if (payload.error) {
           toast.danger("Ocurrió un error durante el inicio de sesión", {
@@ -147,7 +144,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({
           accounts,
           selected: payload.data.minecraft.uuid,
-          deviceCodeData: null,
         });
         get().select(payload.data.minecraft.uuid);
       },
