@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useAuthStore } from "~/stores/authStore";
 import { Button, Link, Modal, useOverlayState } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
+import { CopyIcon } from "lucide-react";
 
 export default function DeviceCodeModal() {
   const deviceCodeData = useAuthStore((state) => state.deviceCodeData);
@@ -9,8 +10,12 @@ export default function DeviceCodeModal() {
   const modalState = useOverlayState();
 
   useEffect(() => {
-    if (deviceCodeData) modalState.open();
-    else modalState.close();
+    if (deviceCodeData) {
+      modalState.open();
+      navigator.clipboard.writeText(deviceCodeData.user_code).catch(() => {
+        // Ignore clipboard errors
+      });
+    } else modalState.close();
   }, [deviceCodeData]);
 
   return (
@@ -21,7 +26,7 @@ export default function DeviceCodeModal() {
         modalState.setOpen(isOpen);
       }}
     >
-      <Modal.Container size="cover" className="ml-18">
+      <Modal.Container size="cover" className="ml-18 h-max lg:max-w-3xl">
         <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
@@ -42,14 +47,31 @@ export default function DeviceCodeModal() {
                   >
                     {deviceCodeData.verification_uri}
                   </Link>
-                  <p className="select-text! text-xl font-mono tracking-wider text-center font-bold">
-                    {deviceCodeData.user_code}
-                  </p>
+                  <div className="flex items-center gap-1">
+                    <p className="text-xl font-mono tracking-wider text-center font-bold">
+                      {deviceCodeData.user_code}
+                    </p>
+                    <Button
+                      aria-label="Copiar código de dispositivo"
+                      variant="ghost"
+                      size="sm"
+                      isIconOnly
+                      onPress={() => {
+                        navigator.clipboard
+                          .writeText(deviceCodeData.user_code)
+                          .catch(() => {
+                            // Ignore clipboard errors
+                          });
+                      }}
+                    >
+                      <CopyIcon className="size-4 text-muted" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="">
+                <div className="flex flex-col items-center justify-center">
                   <QRCodeSVG
                     value={deviceCodeData.verification_uri}
-                    className="w-auto h-full mx-auto p-4 bg-white rounded-lg"
+                    className="w-auto h-auto mx-auto p-4 bg-white rounded-lg"
                   />
                 </div>
               </>
