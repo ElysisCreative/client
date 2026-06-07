@@ -25,7 +25,7 @@ export default function Aside() {
   return (
     <aside className="sticky z-9999 top-0 w-18 h-dvh bg-background border-r p-4 flex flex-col gap-4">
       <div className="w-full">
-        <img src="/icon.png" className="w-full h-auto" />
+        <img src="/images/icon.png" className="w-full h-auto" />
       </div>
       <nav className="flex-1 flex flex-col justify-between">
         <ul className="space-y-1">

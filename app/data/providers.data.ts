@@ -1,4 +1,5 @@
 import CrysisIsotipo from "~/components/icons/Isotipo";
+import BannedIcon from "~/components/icons/providers/BannedIcon";
 
 export const PROVIDERS_LIST = [
   {
@@ -8,13 +9,8 @@ export const PROVIDERS_LIST = [
   },
   {
     id: "ban-game-launcher",
-    name: "Ban Game Studio",
-    icon: null,
-  },
-  {
-    id: "prime-launcher",
-    name: "Ban Game Studio",
-    icon: null,
+    name: "Banned Studios",
+    icon: BannedIcon,
   },
 ] as const;
 

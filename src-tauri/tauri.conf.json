@@ -21,7 +21,7 @@
         "fullscreen": false,
         "decorations": true,
         "theme": "Dark",
-        "devtools": true
+        "backgroundColor": "#000"
       }
     ],
     "security": {
