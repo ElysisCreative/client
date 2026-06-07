@@ -26,10 +26,16 @@ interface InstanceStore {
   init: () => void;
 }
 
+const getSavedProvider = (): ProviderId => {
+  const saved = localStorage.getItem("selectedProvider") as ProviderId;
+  if (saved && PROVIDERS.has(saved)) return saved;
+  return PROVIDERS_LIST[0].id;
+};
+
 let initialized = false;
 
 export const useInstanceStore = create<InstanceStore>((set, get) => ({
-  provider: PROVIDERS_LIST[0].id,
+  provider: getSavedProvider(),
   remote: [],
   installed: new Map(),
   loading: false,
@@ -183,7 +189,9 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     } catch {}
   },
   reload: async (launcherId?: ProviderId) => {
+    const providerId = launcherId || get().provider;
     set({ provider: launcherId, remote: [], loading: true });
+    localStorage.setItem("selectedProvider", providerId);
 
     const listInstalled = (await invoke(
       "list_instances",

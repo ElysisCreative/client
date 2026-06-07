@@ -75,6 +75,7 @@ fn main() {
         .expect("missing `main` window config");
 
       tauri::WebviewWindowBuilder::from_config(app.handle(), &win_config)?
+        .visible(false)
         .on_navigation(|url| {
           let host = url.host_str().unwrap_or("");
           // Internal navigations (tauri://, dev server, asset:// …) load in-app;

@@ -48,8 +48,7 @@
 }
 
 /* default theme: dark */
-:root,
-[data-theme="dark"] {
+:root {
   color-scheme: dark;
   /* Theme Colors (Dark Mode) */
   --accent: oklch(64.4% 0.2417 27.44);
@@ -88,48 +87,40 @@
   --field-radius: 1rem;
 }
 
-[data-theme="light"] {
-  /* Theme Colors (Light Mode) */
-  --accent: oklch(64.4% 0.2417 27.44);
-  --accent-foreground: oklch(99.11% 0 0);
-  --background: oklch(97.02% 0.02 27.44);
-  --border: oklch(90% 0.02 27.44);
-  --danger: oklch(65.32% 0.2421 358.57);
+[data-provider="ban-game-launcher"] {
+  color-scheme: dark;
+  /* Theme Colors (Dark Mode) */
+  --accent: oklch(98.86% 0.0074 312.3);
+  --accent-foreground: oklch(15% 0.0015 312.3);
+  --background: oklch(12% 0.0015 312.3);
+  --border: oklch(28% 0.0015 312.3);
+  --danger: oklch(59.4% 0.1973 31.65);
   --danger-foreground: oklch(99.11% 0 0);
-  --default: oklch(94% 0.02 27.44);
-  --default-foreground: oklch(21.03% 0.0059 27.44);
-  --field-background: oklch(100% 0.01 27.44);
-  --field-foreground: oklch(21.03% 0.02 27.44);
-  --field-placeholder: oklch(55.17% 0.04 27.44);
-  --focus: oklch(64.4% 0.2417 27.44);
-  --foreground: oklch(21.03% 0.02 27.44);
-  --muted: oklch(55.17% 0.04 27.44);
-  --overlay: oklch(100% 0.006 27.44);
-  --overlay-foreground: oklch(21.03% 0.02 27.44);
-  --scrollbar: oklch(87.1% 0.02 27.44);
-  --segment: oklch(100% 0.02 27.44);
-  --segment-foreground: oklch(21.03% 0.02 27.44);
-  --separator: oklch(92% 0.02 27.44);
-  --success: oklch(73.29% 0.2012 123.64);
-  --success-foreground: oklch(21.03% 0.0059 123.64);
-  --surface: oklch(100% 0.01 27.44);
-  --surface-foreground: oklch(21.03% 0.02 27.44);
-  --surface-secondary: oklch(95.24% 0.016 27.44);
-  --surface-secondary-foreground: oklch(21.03% 0.02 27.44);
-  --surface-tertiary: oklch(93.73% 0.016 27.44);
-  --surface-tertiary-foreground: oklch(21.03% 0.02 27.44);
-  --warning: oklch(78.19% 0.1648 45.16);
-  --warning-foreground: oklch(21.03% 0.0059 45.16);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
+  --default: oklch(27.4% 0.0015 312.3);
+  --default-foreground: oklch(99.11% 0 0);
+  --field-background: oklch(21.03% 0.003 312.3);
+  --field-border: transparent;
+  --field-foreground: oklch(99.11% 0.0015 312.3);
+  --field-placeholder: oklch(70.5% 0.003 312.3);
+  --focus: oklch(98.86% 0.0074 312.3);
+  --foreground: oklch(99.11% 0.0015 312.3);
+  --muted: oklch(70.5% 0.003 312.3);
+  --overlay: oklch(21.03% 0.003 312.3);
+  --overlay-foreground: oklch(99.11% 0.0015 312.3);
+  --scrollbar: oklch(70.5% 0.0015 312.3);
+  --segment: oklch(39.64% 0.0015 312.3);
+  --segment-foreground: oklch(99.11% 0.0015 312.3);
+  --separator: oklch(25% 0.0015 312.3);
+  --success: oklch(73.29% 0.1941 157.83);
+  --success-foreground: oklch(21.03% 0.0059 157.83);
+  --surface: oklch(21.03% 0.003 312.3);
+  --surface-foreground: oklch(99.11% 0.0015 312.3);
+  --surface-secondary: oklch(25.7% 0.0023 312.3);
+  --surface-secondary-foreground: oklch(99.11% 0.0015 312.3);
+  --surface-tertiary: oklch(27.21% 0.0023 312.3);
+  --surface-tertiary-foreground: oklch(99.11% 0.0015 312.3);
+  --warning: oklch(82.03% 0.1392 83.36);
+  --warning-foreground: oklch(21.03% 0.0059 83.36);
 }
 
 html,
@@ -142,6 +133,17 @@ body {
   -webkit-user-drag: none;
   -webkit-user-select: none;
   scrollbar-color: var(--scrollbar) var(--background);
+  @apply transition-colors;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 *[data-tauri-drag-region] {

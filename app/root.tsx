@@ -18,8 +18,8 @@ export default function App() {
         <title>Crysis Client</title>
         <Links />
         <script>
-          const theme = localStorage.getItem("theme") || "dark";
-          document.documentElement.setAttribute("data-theme", theme);
+          const provider = localStorage.getItem("selectedProvider") || "";
+          document.documentElement.setAttribute("data-provider", provider);
         </script>
       </head>
       <body>
