@@ -45,6 +45,15 @@
       opacity: 0.5;
     }
   }
+
+  --animate-fade-in-up: fade-in-up 400ms;
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      translate: 0 25%;
+      scale: 0.9;
+    }
+  }
 }
 
 /* default theme: dark */
@@ -133,7 +142,6 @@ body {
   -webkit-user-drag: none;
   -webkit-user-select: none;
   scrollbar-color: var(--scrollbar) var(--background);
-  @apply transition-colors;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -189,7 +197,7 @@ body {
   }
 }
 
-.modal__dialog {
+.modal__dialog:not(.flex-row) {
   @apply p-0 bg-background;
 
   & > .modal__header {
@@ -203,6 +211,22 @@ body {
   }
   & > .modal__footer {
     @apply mt-0 p-6 pt-5 border border-t-0 border-overlay rounded-b-[inherit];
+  }
+}
+.modal__dialog.flex-row {
+  @apply p-0 bg-background;
+
+  & > .modal__header {
+    @apply p-6 bg-overlay;
+  }
+  & > .modal__body {
+    @apply m-0 p-6 border-y border-overlay;
+  }
+  & > .modal__body:last-child {
+    @apply border-r rounded-r-[inherit];
+  }
+  & > .modal__footer {
+    @apply mt-0 p-6 pt-5 border border-l-0 border-overlay rounded-r-[inherit];
   }
 }
 
@@ -228,7 +252,7 @@ body {
   justify-content: start;
 }
 
-.button.instance-card {
+.button.instance-btn {
   @apply before:absolute
     before:inset-0
     before:rounded-3xl

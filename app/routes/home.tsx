@@ -16,9 +16,7 @@ export default function Home() {
   const provider = useInstanceStore((state) => state.provider);
   const loading = useInstanceStore((state) => state.loading);
 
-  // const [provider, setProvider] = useState<Key | null>(PROVIDERS_LIST[0].id);
   const handleProviderChange = (value: Key | null) => {
-    // setProvider(value);
     if (PROVIDERS.has((value as ProviderId) || "")) {
       useInstanceStore.getState().reload(value as ProviderId);
     }
@@ -85,7 +83,7 @@ export default function Home() {
                 <li key={instance.id} className="group">
                   <Button
                     variant="ghost"
-                    className="instance-card relative w-full h-auto mb-8 2xl:mb-9 p-0 flex-col items-start gap-0"
+                    className="instance-btn relative w-full h-auto mb-8 2xl:mb-9 p-0 flex-col items-start gap-0"
                     onPress={() => navigate(`instance/${instance.id}`)}
                   >
                     <video

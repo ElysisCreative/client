@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Route } from "../+types/root";
 import { getRemote, useInstanceStore } from "~/stores/instanceStore";
-import { Button } from "@heroui/react";
+import { Avatar, Button, Card } from "@heroui/react";
 
 export default function Instance({ params }: Route.ComponentProps) {
   const { id } = params;
@@ -46,16 +46,32 @@ export default function Instance({ params }: Route.ComponentProps) {
         className="w-full h-full object-cover rounded-3xl"
       />
       <div className="absolute bottom-4 p-4">
-        <h1 className="mb-1 font-semibold text-shadow-sm">{instance.title}</h1>
-        <Button
-          variant={isLaunching || isRunning ? "tertiary" : "primary"}
-          size="lg"
-          isDisabled={isLaunching || isRunning}
-          className="text-lg font-brand font-bold tracking-tight uppercase data-[disabled=true]:opacity-100"
-          onPress={() => handleLaunch()}
-        >
-          {isRunning ? "Jugando" : "Jugar"}
-        </Button>
+        <div className="flex flex-col-reverse">
+          <Button
+            variant={isLaunching || isRunning ? "tertiary" : "primary"}
+            size="lg"
+            isDisabled={isLaunching || isRunning}
+            fullWidth
+            className="ml-6 w-48 text-lg font-brand font-bold tracking-tight uppercase data-[disabled=true]:opacity-100"
+            onPress={() => handleLaunch()}
+          >
+            {isRunning ? "Jugando" : "Jugar"}
+          </Button>
+          <div className="flex items-end">
+            <Avatar size="lg" className="translate-y-1/2">
+              <Avatar.Image src={instance.icon} />
+              <Avatar.Fallback>{instance.title.slice(0, 2)}</Avatar.Fallback>
+            </Avatar>
+            <h1 className="mb-1 font-semibold text-shadow-sm leading-none">
+              {instance.title}
+            </h1>
+          </div>
+        </div>
+        {/* <Card className="card--transparent flex-row">
+          <Card.Header className="shrink-0">
+          </Card.Header>
+          <Card.Content></Card.Content>
+        </Card> */}
       </div>
     </main>
   );
