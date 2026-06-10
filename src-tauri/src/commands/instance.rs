@@ -30,7 +30,7 @@ use crate::commands::auth::offline_uuid;
 use crate::commands::config::get_config;
 use crate::ilog;
 use crate::ilog_err;
-use crate::state::instance_manager::Instance;
+use crate::state::instance_manager::InstalledInstance;
 use crate::state::AppState;
 
 use lazy_static::lazy_static;
@@ -216,33 +216,24 @@ pub async fn launch_instance(
   state: State<'_, AppState>,
 ) -> Result<(), String> {
   let config = get_config();
-  let game_config = config
-    .get("game")
-    .and_then(|v| v.as_object())
-    .ok_or("Invalid game config")?;
-
-  let ram_min = game_config
-    .get("ram_min")
-    .and_then(|v| v.as_str())
-    .unwrap_or("512M")
-    .to_string();
-  let ram_max = game_config
-    .get("ram_max")
-    .and_then(|v| v.as_str())
-    .unwrap_or("2048M")
-    .to_string();
-  let width = game_config
-    .get("width")
-    .and_then(|v| v.as_i64())
-    .map(|v| v as u32);
-  let height = game_config
-    .get("height")
-    .and_then(|v| v.as_i64())
-    .map(|v| v as u32);
-  let fullscreen = game_config
-    .get("fullscreen")
-    .and_then(|v| v.as_bool())
-    .unwrap_or(false);
+  let game_default = config.get("game_default");
+  let global_str = |key: &str| {
+    game_default
+      .and_then(|g| g.get(key))
+      .and_then(|v| v.as_str())
+      .map(|s| s.to_string())
+  };
+  let global_u32 = |key: &str| {
+    game_default
+      .and_then(|g| g.get(key))
+      .and_then(|v| v.as_i64())
+      .map(|v| v as u32)
+  };
+  let global_bool = |key: &str| {
+    game_default
+      .and_then(|g| g.get(key))
+      .and_then(|v| v.as_bool())
+  };
 
   let running = state.running.clone();
   let pending_exit = state.pending_exit.clone();
@@ -251,6 +242,24 @@ pub async fn launch_instance(
     let mut manager = state.instances.lock().unwrap();
     manager.get_instance(&instance_id)?
   };
+
+  // Per-instance config overrides the global `game_default` when present.
+  let ram_min = instance
+    .memory_min
+    .clone()
+    .or_else(|| global_str("memory_min"))
+    .unwrap_or_else(|| "512M".to_string());
+  let ram_max = instance
+    .memory_max
+    .clone()
+    .or_else(|| global_str("memory_max"))
+    .unwrap_or_else(|| "2048M".to_string());
+  let width = instance.width.or_else(|| global_u32("width"));
+  let height = instance.height.or_else(|| global_u32("height"));
+  let fullscreen = instance
+    .fullscreen
+    .or_else(|| global_bool("fullscreen"))
+    .unwrap_or(false);
 
   ilog!(
     "Lanzando '{}' | version={} | loader={:?}",
@@ -323,7 +332,10 @@ pub async fn launch_instance(
       height,
       fullscreen,
     },
-    java: JavaOptions::default(),
+    java: JavaOptions {
+      version: instance.java_version.clone(),
+      ..Default::default()
+    },
     timeout_secs: 30,
     download_concurrency: 400,
     verify: false,
@@ -441,7 +453,7 @@ pub async fn install_instance_files(
   ignored_paths: Option<Vec<String>>,
   force: bool,
   state: State<'_, AppState>,
-) -> Result<Instance, String> {
+) -> Result<InstalledInstance, String> {
   let instance = {
     let mut manager = state.instances.lock().unwrap();
     manager.get_instance(&instance_id).unwrap()
@@ -1207,8 +1219,16 @@ pub async fn install_instance_full(
   Ok(())
 }
 
+#[derive(Serialize, Clone)]
+struct SkipSugestedRamPayload {
+  instance_id: String,
+  sugested_ram_mb: u32,
+  total_ram_mb: u64,
+}
+
 #[command]
 pub fn create_instance(
+  app: AppHandle,
   id: String,
   slug: String,
   title: String,
@@ -1217,9 +1237,40 @@ pub fn create_instance(
   loader_build: Option<String>,
   icon: Option<String>,
   landscape: Option<String>,
+  java_version: Option<String>,
+  sugested_ram: Option<u32>,
   state: State<'_, AppState>,
-) -> Instance {
+) -> InstalledInstance {
+  let total_ram = crate::commands::get_system_ram(); // bytes (sysinfo 0.30)
+
   let mut manager = state.instances.lock().unwrap();
+  let is_new = !manager.instances.contains_key(&id);
+
+  // Only on initial creation: derive memory_max from the suggested RAM when the
+  // machine has at least that much total RAM, otherwise notify the frontend so it
+  // can fall back to the global config.
+  let memory_max = if is_new {
+    match sugested_ram {
+      Some(mb) if (mb as u64) * 1024 * 1024 <= total_ram => Some(format!("{}M", mb)),
+      Some(mb) => {
+        app
+          .emit(
+            "skip-sugested-ram",
+            SkipSugestedRamPayload {
+              instance_id: id.clone(),
+              sugested_ram_mb: mb,
+              total_ram_mb: total_ram / 1024 / 1024,
+            },
+          )
+          .ok();
+        None
+      }
+      None => None,
+    }
+  } else {
+    None
+  };
+
   let instance = manager.create_instance(
     id,
     slug,
@@ -1229,12 +1280,15 @@ pub fn create_instance(
     loader_build,
     icon,
     landscape,
+    java_version,
+    sugested_ram,
+    memory_max,
   );
   instance
 }
 
 #[command]
-pub fn list_instances(state: State<'_, AppState>) -> Vec<Instance> {
+pub fn list_instances(state: State<'_, AppState>) -> Vec<InstalledInstance> {
   let manager = state.instances.lock().unwrap();
   manager.instances.values().cloned().collect()
 }

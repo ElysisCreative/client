@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getVersion } from "@tauri-apps/api/app";
 import { Toast } from "@heroui/react";
 import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
