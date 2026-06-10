@@ -1,26 +1,22 @@
 /// <reference types='vite/client' />
 
+// Mirrors the Rust `default_config()` in src-tauri/src/commands/config.rs.
+// `memory_min`/`memory_max` are JVM heap strings like "512M" / "2048M".
+interface GameDefaultConfig {
+  width: number;
+  height: number;
+  fullscreen: boolean;
+  memory_min: string;
+  memory_max: string;
+}
+
+interface AppConfig {
+  hide_on_launch: boolean;
+}
+
 interface Config {
-  params: {
-    "ignore-gpu-blocklist": boolean;
-    "hardware-acceleration": boolean;
-  };
-  game: {
-    detached: boolean;
-    minRAM: string;
-    maxRAM: string;
-    fullScreen: boolean;
-    directory: string;
-  };
-  app: {
-    "window-size": string;
-    "window-maximized": boolean;
-    animations?: boolean;
-    "animated-background": boolean;
-    "hide-on-launch": boolean;
-    "discord-rpc": boolean;
-  };
-  set: (key: string, value: any) => void;
+  game_default: GameDefaultConfig;
+  app: AppConfig;
 }
 
 interface AuthCodeData {
@@ -87,6 +83,8 @@ interface Instance {
     whitelist: string[];
     noPremium: boolean;
   };
+  java_version?: string | null;
+  sugested_ram?: number | null; // MB
   icon: string;
   landscape: string;
   poster: string;
@@ -103,6 +101,13 @@ interface InstalledInstance {
   loader_build: LoaderBuild;
   icon?: string;
   landscape?: string;
+  java_version?: string | null;
+  sugested_ram?: number | null; // MB
+  width?: number | null;
+  height?: number | null;
+  fullscreen?: boolean | null;
+  memory_min?: string | null;
+  memory_max?: string | null;
 }
 
 interface Provider {
