@@ -152,6 +152,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         loaderBuild: instance.loader.build || "latest",
         icon: instance.icon,
         landscape: instance.landscape,
+        javaVersion: instance.java_version,
+        sugestedRam: instance.sugested_ram,
       });
       installed.set(installedData.id, installedData);
       set({ installed });
@@ -224,6 +226,16 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
           "Minecraft cerró inesperadamente por archivos dañados. Reinstala la instancia para solucionarlo.",
       });
     });
+
+    listen<{ sugested_ram_mb: number; total_ram_mb: number }>(
+      "skip-sugested-ram",
+      (event) => {
+        const { sugested_ram_mb, total_ram_mb } = event.payload;
+        toast("RAM sugerida no aplicada", {
+          description: `Esta instancia sugiere ${sugested_ram_mb} MB de RAM, pero tu equipo tiene ${total_ram_mb} MB. Se usará la configuración global.`,
+        });
+      },
+    );
   },
 }));
 
