@@ -86,7 +86,7 @@ export default function MainMenu() {
           <p className="text-sm">Cuenta y configuración</p>
         </Tooltip.Content>
       </Tooltip>
-      <Drawer.Backdrop className="z-90">
+      <Drawer.Backdrop className="z-49">
         <Drawer.Content placement="left" className="ml-18">
           <Drawer.Dialog>
             <Drawer.Header>

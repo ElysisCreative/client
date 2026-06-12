@@ -240,7 +240,14 @@ pub async fn launch_instance(
 
   let instance = {
     let mut manager = state.instances.lock().unwrap();
-    manager.get_instance(&instance_id)?
+    let mut instance = manager.get_instance(&instance_id)?;
+    // Record this launch as the last time the instance was played.
+    instance.last_played = Some(Utc::now().to_rfc3339());
+    if let Some(stored) = manager.instances.get_mut(&instance_id) {
+      stored.last_played = instance.last_played.clone();
+    }
+    manager.save();
+    instance
   };
 
   // Per-instance config overrides the global `game_default` when present.
