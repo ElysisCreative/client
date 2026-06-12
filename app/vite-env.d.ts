@@ -108,6 +108,8 @@ interface InstalledInstance {
   fullscreen?: boolean | null;
   memory_min?: string | null;
   memory_max?: string | null;
+  created_at?: string | null; // RFC 3339
+  last_played?: string | null; // RFC 3339
 }
 
 interface Provider {

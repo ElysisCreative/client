@@ -1,3 +1,4 @@
+use chrono::Utc;
 use crysis_client::get_instances_dir;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -32,6 +33,12 @@ pub struct InstalledInstance {
   pub memory_min: Option<String>,
   #[serde(default)]
   pub memory_max: Option<String>,
+  // RFC 3339 timestamps. `created_at` is set once at creation; `last_played` is
+  // updated each launch. `#[serde(default)]` keeps old instances.json loadable.
+  #[serde(default)]
+  pub created_at: Option<String>,
+  #[serde(default)]
+  pub last_played: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -116,6 +123,8 @@ impl InstanceManager {
       fullscreen: None,
       memory_min: None,
       memory_max,
+      created_at: Some(Utc::now().to_rfc3339()),
+      last_played: None,
     };
     self.instances.insert(instance.id.clone(), instance.clone());
     self.save();

@@ -25,8 +25,8 @@ fn config_path() -> PathBuf {
 fn default_config() -> Value {
   json!({
       "game_default": {
-          "width": 1280,
-          "height": 720,
+          "width": 854,
+          "height": 480,
           "fullscreen": false,
           "memory_min": "512M",
           "memory_max": "2048M"

@@ -31,7 +31,7 @@ export default function Aside() {
   // );
 
   return (
-    <aside className="sticky z-91 top-0 w-18 h-dvh bg-background border-r p-4 flex flex-col gap-4">
+    <aside className="sticky z-50 top-0 w-18 h-dvh bg-background border-r p-4 flex flex-col gap-4">
       <div className="w-full">
         <img src="/images/icon.png" className="w-full h-auto" />
       </div>
