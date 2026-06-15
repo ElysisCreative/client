@@ -31,8 +31,21 @@ export default function Instance({ params }: Route.ComponentProps) {
     })();
   }, [id]);
 
-  if (loading) return <p>cargando</p>;
-  if (!instance) return <p>wtf</p>;
+  if (loading)
+    return (
+      <main className="flex-1 flex items-center justify-center">
+        <p className="text-sm text-muted font-semibold">Cargando instancia…</p>
+      </main>
+    );
+  if (!instance)
+    return (
+      <main className="flex-1 flex flex-col items-center justify-center gap-2">
+        <img src="/images/mascot/crys/zzz.png" width="200" height="200" />
+        <p className="text-sm text-muted font-semibold">
+          No se encontró la instancia
+        </p>
+      </main>
+    );
 
   return (
     <main className="w-full p-4">
