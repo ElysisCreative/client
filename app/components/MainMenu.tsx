@@ -138,7 +138,7 @@ export default function MainMenu() {
                             >
                               <Avatar size="sm">
                                 <Avatar.Image
-                                  src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
+                                  src={`data:image/png;base64,${acc.minecraft.profile?.avatar}`}
                                 />
                                 <Avatar.Fallback>
                                   {acc.minecraft.name.slice(0, 2)}
