@@ -10,6 +10,7 @@ import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Update } from "@tauri-apps/plugin-updater";
+import { useInstanceStore } from "~/stores/instanceStore";
 
 export type UpdateStatus = "idle" | "checking" | "downloading" | "downloaded";
 
@@ -89,21 +90,37 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   // React, so we intercept the window's close-requested event. If an update
   // is ready we attempt a best-effort install before closing, so the next
   // manual launch already runs the new version.
+  //
+  // NOTE: the JS `onCloseRequested` wrapper calls `window.destroy()` itself
+  // whenever the handler doesn't call `event.preventDefault()`. So we must
+  // preventDefault in every case where we DON'T want the window destroyed,
+  // otherwise the wrapper races against the Rust-side close handler
+  // (`main.rs`), which hides the window to keep the launcher alive in the
+  // background while a game is running.
   useEffect(() => {
     let installing = false;
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
-      // Second pass (after our own close() below) or nothing to install:
-      // let the close proceed untouched.
+      // A game is running: Rust hides the window (background mode). Block the
+      // wrapper's destroy() so that hide takes effect instead of force-closing.
+      if (useInstanceStore.getState().running.length > 0) {
+        event.preventDefault();
+        return;
+      }
+      // Already on our way out, or nothing to install: let the close proceed
+      // (the wrapper destroys the window for us).
       if (installing || !pendingUpdate.current) return;
       installing = true;
+      // Hold the close while we attempt a best-effort install (bounded to 2s).
       event.preventDefault();
       try {
         await Promise.race([
           pendingUpdate.current.install(),
-          new Promise<void>((_, reject) => setTimeout(() => reject(), 2000)),
+          new Promise<void>((resolve) => setTimeout(resolve, 2000)),
         ]);
       } catch {}
-      await getCurrentWindow().close();
+      // destroy() force-closes without re-emitting CloseRequested, avoiding
+      // the re-entrancy a plain close() would trigger.
+      await getCurrentWindow().destroy();
     });
     return () => {
       unlisten.then((fn) => fn());
