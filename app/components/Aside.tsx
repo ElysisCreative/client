@@ -17,6 +17,7 @@ const NAV_ITEMS = [
     path: "/xd",
     name: "Biblioteca",
     Icon: LibraryIcon,
+    disabled: true,
   },
 ];
 
@@ -38,13 +39,14 @@ export default function Aside() {
       <nav className="flex-1 flex flex-col justify-between">
         <div className="space-y-1">
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ path, name, Icon }) => (
+            {NAV_ITEMS.map(({ path, name, Icon, ...props }) => (
               <li key={path}>
                 <Tooltip delay={0}>
                   <Button
                     variant={location.pathname === path ? "secondary" : "ghost"}
                     size="lg"
                     isIconOnly
+                    isDisabled={props.disabled}
                     onPress={() => navigate(path)}
                   >
                     <Icon className="size-5" />
