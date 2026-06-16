@@ -9,7 +9,7 @@
     "dev:frontend": "react-router dev",
     "typecheck": "react-router typegen && tsc",
     "tauri": "tauri",
-    "dev": "tauri dev"
+    "dev": "tauri dev --features dev-screenshot"
   },
   "dependencies": {
     "@heroui/react": "^3.0.1",

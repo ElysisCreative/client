@@ -49,5 +49,16 @@ tauri-plugin-deep-link = "2.4.9"
 lazy_static = "1.5.0"
 regex = "1"
 
+# Dev-only screenshot capture. Compiled in ONLY when the `dev-screenshot`
+# feature is enabled (e.g. `tauri dev --features dev-screenshot`); never part
+# of a `tauri build` release, so neither the command nor these crates ship.
+xcap = { version = "0.4", optional = true }
+# Win32 DWM calls to square the window corners and read the true visible rect.
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"], optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+
+[features]
+dev-screenshot = ["dep:xcap", "dep:windows", "dep:raw-window-handle"]
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
