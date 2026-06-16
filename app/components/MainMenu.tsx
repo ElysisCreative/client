@@ -72,7 +72,11 @@ export default function MainMenu() {
           {selectedAcc ? (
             <Avatar size="sm">
               <Avatar.Image
-                src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
+                src={
+                  selectedAcc.minecraft.profile?.avatar
+                    ? `data:image/png;base64,${selectedAcc.minecraft.profile.avatar}`
+                    : undefined
+                }
               />
               <Avatar.Fallback>
                 {selectedAcc.minecraft.name.slice(0, 2)}
@@ -105,7 +109,11 @@ export default function MainMenu() {
                     <div className="flex items-center gap-2">
                       <Avatar size="sm">
                         <Avatar.Image
-                          src={`data:image/png;base64,${selectedAcc.minecraft.profile?.avatar}`}
+                          src={
+                            selectedAcc.minecraft.profile?.avatar
+                              ? `data:image/png;base64,${selectedAcc.minecraft.profile.avatar}`
+                              : undefined
+                          }
                         />
                         <Avatar.Fallback>
                           {selectedAcc.minecraft.name.slice(0, 2)}
@@ -123,8 +131,11 @@ export default function MainMenu() {
                   <Popover.Content>
                     <Popover.Dialog className="w-83.5 p-1.5">
                       <ul>
-                        {accountList.map((acc) => (
-                          <li className="button button--ghost w-full h-auto py-0.75 px-1.5 justify-between gap-1 rounded-field">
+                        {accountList.map((acc, i) => (
+                          <li
+                            key={i}
+                            className="button button--ghost w-full h-auto py-0.75 px-1.5 justify-between gap-1 rounded-field"
+                          >
                             <Button
                               key={acc.minecraft.uuid}
                               fullWidth
@@ -138,7 +149,11 @@ export default function MainMenu() {
                             >
                               <Avatar size="sm">
                                 <Avatar.Image
-                                  src={`data:image/png;base64,${acc.minecraft.profile?.avatar}`}
+                                  src={
+                                    acc.minecraft.profile?.avatar
+                                      ? `data:image/png;base64,${acc.minecraft.profile.avatar}`
+                                      : undefined
+                                  }
                                 />
                                 <Avatar.Fallback>
                                   {acc.minecraft.name.slice(0, 2)}

@@ -101,6 +101,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       });
     } catch (err) {
       console.error(err);
+      set({ pendingLaunch: get().pendingLaunch.filter((s) => s !== id) });
       toast.danger("Error de lanzamiento", {
         description: "Ocurrio un error durante el proceso de lanzamiento",
       });
