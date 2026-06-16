@@ -123,6 +123,8 @@ fn main() {
       upload_skin_to_mojang,
       open_instance_folder,
       rebuild_instance_manifests,
+      #[cfg(feature = "dev-screenshot")]
+      commands::dev::dev_screenshot,
     ])
     .run(tauri::generate_context!())
     .expect("error while running tauri");

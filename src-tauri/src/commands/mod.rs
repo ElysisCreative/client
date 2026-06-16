@@ -1,5 +1,7 @@
 pub mod auth;
 pub mod config;
+#[cfg(feature = "dev-screenshot")]
+pub mod dev;
 pub mod instance;
 pub mod modrinth;
 pub mod news;
