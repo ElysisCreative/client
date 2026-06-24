@@ -21,6 +21,7 @@ interface AuthState {
     username?: string,
   ) => Promise<void>;
   logout: (uuid: string) => void;
+  replaceAccount: (oldUuid: string, account: Account) => void;
   select: (uuid: string) => Promise<void>;
   getSelected: () => Account | undefined;
   init: () => Promise<void>;
@@ -73,6 +74,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (selected === uuid)
       selected = accounts.values().next().value?.minecraft.uuid;
     set({ selected, accounts });
+    saveAccounts({ selected, accounts });
+  },
+  // Reemplaza una cuenta cuyo uuid cambió (p. ej. renombrar la cuenta offline de
+  // Crysis: el uuid se deriva del nombre, así que cambia). Conserva la selección
+  // si la vieja estaba seleccionada.
+  replaceAccount: (oldUuid: string, account: Account) => {
+    const accounts = get().accounts;
+    const wasSelected = get().selected === oldUuid;
+    if (oldUuid !== account.minecraft.uuid) accounts.delete(oldUuid);
+    accounts.set(account.minecraft.uuid, account);
+    const selected = wasSelected ? account.minecraft.uuid : get().selected;
+    set({ accounts, selected });
     saveAccounts({ selected, accounts });
   },
   select: async (uuid) => {

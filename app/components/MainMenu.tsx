@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useAuthStore } from "~/stores/authStore";
+import { useCrysisSessionStore } from "~/stores/crysisSessionStore";
 import {
   Button,
   TextField,
@@ -12,16 +13,114 @@ import {
   InputGroup,
   IconChevronDown,
   Tooltip,
+  toast,
+  Modal,
+  type UseOverlayStateReturn,
+  Input,
 } from "@heroui/react";
 import {
   ArrowRightIcon,
   LogInIcon,
+  LogOutIcon,
+  PencilIcon,
   PlusCircleIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   UserRoundIcon,
 } from "lucide-react";
 import MicrosoftIcon from "./icons/MicrosoftIcon";
+import Isotipo from "./icons/Isotipo";
 import SettingsModal from "./SettingsModal";
+
+// Editor del nombre en juego de la cuenta offline ligada a Crysis.
+// Editable solo si la cuenta no es premium.
+function CrysisNameEditorModal({
+  session,
+  state,
+}: {
+  session: CrysisSession;
+  state: UseOverlayStateReturn;
+}) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const currentName = session.minecraft?.name || session.username;
+
+  const save = async () => {
+    const name = value.trim();
+    if (!name || name === currentName) {
+      state.close();
+      return;
+    }
+    setSaving(true);
+    try {
+      await useCrysisSessionStore.getState().setMinecraftName(name);
+      state.close();
+    } catch (e) {
+      toast.danger("No se pudo actualizar el nombre", {
+        description: String(e),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    setValue(currentName);
+  }, [currentName, state.isOpen]);
+
+  return (
+    <Modal.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      <Modal.Container>
+        <Modal.Dialog>
+          <Modal.CloseTrigger />
+          <Modal.Header>
+            <Modal.Heading>Cambiar nombre</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            <TextField
+              minLength={3}
+              maxLength={16}
+              value={value}
+              onChange={setValue}
+              isDisabled={saving}
+            >
+              <Input
+                className="w-full"
+                placeholder="Nombre"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") save();
+                  if (e.key === "Escape") state.close();
+                }}
+              />
+              <Description>
+                <p className="flex items-start gap-1 text-xs text-warning leading-snug">
+                  <TriangleAlertIcon className="size-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    Cambiar tu nombre genera una identidad distinta en el
+                    servidor y puede dejarte fuera de la whitelist de algunos
+                    eventos.
+                  </span>
+                </p>
+              </Description>
+            </TextField>
+          </Modal.Body>
+          <Modal.Footer className="pt-0!">
+            <Button
+              slot="close"
+              isDisabled={saving}
+              onPress={save}
+              className="w-full"
+            >
+              Guardar cambio
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
 
 export default function MainMenu() {
   const selectedUUID = useAuthStore((state) => state.selected);
@@ -30,9 +129,13 @@ export default function MainMenu() {
   }, [selectedUUID]);
   const accountList = [...useAuthStore((state) => state.accounts).values()];
 
+  const crysisSession = useCrysisSessionStore((state) => state.session);
+
   const selectPopoverState = useOverlayState();
   const loginPopoverState = useOverlayState();
   const [offlineUsername, setOfflineUsername] = useState("");
+
+  const nameEditorModalState = useOverlayState();
 
   const getUserType = (type: string) => {
     switch (type) {
@@ -58,6 +161,11 @@ export default function MainMenu() {
 
   const handleLogout = (uuid: string) => {
     useAuthStore.getState().logout(uuid);
+  };
+
+  const handleLoginCrysis = () => {
+    useCrysisSessionStore.getState().login();
+    loginPopoverState.close();
   };
 
   return (
@@ -166,17 +274,38 @@ export default function MainMenu() {
                                   selectedAcc.minecraft.uuid
                                     ? "Seleccionada"
                                     : getUserType(acc.type)}
+                                  {acc.minecraft.uuid ===
+                                    crysisSession?.accountUuid &&
+                                    " - Cuenta Crysis"}
                                 </Description>
                               </div>
                             </Button>
-                            <Button
-                              variant="tertiary"
-                              isIconOnly
-                              className="text-muted hover:text-danger-soft-foreground"
-                              onPress={() => handleLogout(acc.minecraft.uuid)}
-                            >
-                              <Trash2Icon className="size-4" />
-                            </Button>
+                            {acc.minecraft.uuid ===
+                            crysisSession?.accountUuid ? (
+                              <Button
+                                variant="tertiary"
+                                size="sm"
+                                isIconOnly
+                                isDisabled={crysisSession.minecraft?.premium}
+                                aria-label="Editar nombre"
+                                className="text-muted"
+                                onPress={() => {
+                                  selectPopoverState.close();
+                                  nameEditorModalState.open();
+                                }}
+                              >
+                                <PencilIcon className="size-4" />
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="tertiary"
+                                isIconOnly
+                                className="text-muted hover:text-danger-soft-foreground"
+                                onPress={() => handleLogout(acc.minecraft.uuid)}
+                              >
+                                <Trash2Icon className="size-4" />
+                              </Button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -202,7 +331,7 @@ export default function MainMenu() {
                   )}
                 </Button>
                 <Popover.Content>
-                  <Popover.Dialog>
+                  <Popover.Dialog className="w-83.5">
                     <Popover.Heading>Tipo de cuenta:</Popover.Heading>
                     <div className="mt-2 space-y-2">
                       <Button
@@ -221,41 +350,100 @@ export default function MainMenu() {
                         <MicrosoftIcon />
                         Microsoft (Device Code)
                       </Button>
-                      <TextField
-                        minLength={3}
-                        maxLength={16}
-                        value={offlineUsername}
-                        onChange={setOfflineUsername}
+                      <Button
+                        variant="tertiary"
+                        fullWidth
+                        onPress={handleLoginCrysis}
                       >
-                        <InputGroup variant="secondary">
-                          <InputGroup.Prefix className="pr-1">
-                            <Label>Offline:</Label>
-                          </InputGroup.Prefix>
-                          <InputGroup.Input
-                            placeholder="Nombre"
-                            className="w-full"
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleLoginOffline();
-                            }}
-                          />
-                          <InputGroup.Suffix className="px-1">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              isIconOnly
-                              aria-label="Iniciar offline"
-                              onPress={handleLoginOffline}
-                            >
-                              <ArrowRightIcon />
-                            </Button>
-                          </InputGroup.Suffix>
-                        </InputGroup>
-                      </TextField>
+                        <Isotipo className="size-4" />
+                        Cuenta Crysis (offline)
+                      </Button>
+                      {/* Login offline manual: solo en dev (en release la cuenta
+                          offline llega por el handoff de Crysis). */}
+                      {import.meta.env.DEV && (
+                        <TextField
+                          minLength={3}
+                          maxLength={16}
+                          value={offlineUsername}
+                          onChange={setOfflineUsername}
+                        >
+                          <InputGroup variant="secondary">
+                            <InputGroup.Prefix className="pr-1">
+                              <Label>Offline:</Label>
+                            </InputGroup.Prefix>
+                            <InputGroup.Input
+                              placeholder="Nombre"
+                              className="w-full"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleLoginOffline();
+                              }}
+                            />
+                            <InputGroup.Suffix className="px-1">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                isIconOnly
+                                aria-label="Iniciar offline"
+                                onPress={handleLoginOffline}
+                              >
+                                <ArrowRightIcon />
+                              </Button>
+                            </InputGroup.Suffix>
+                          </InputGroup>
+                        </TextField>
+                      )}
                     </div>
                   </Popover.Dialog>
                 </Popover.Content>
               </Popover>
-              <div className="mt-auto pt-4">
+              <div className="mt-auto pt-4 space-y-3">
+                {crysisSession && (
+                  <div className="rounded-field bg-field p-2.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Avatar size="sm">
+                          <Avatar.Image
+                            src={crysisSession.photoURL ?? undefined}
+                          />
+                          <Avatar.Fallback>
+                            {(
+                              crysisSession.displayName ||
+                              crysisSession.username
+                            )
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </Avatar.Fallback>
+                        </Avatar>
+                        <div className="flex flex-col items-start min-w-0">
+                          <Label className="truncate">
+                            {crysisSession.displayName ||
+                              crysisSession.username}
+                          </Label>
+                          <Description>Cuenta Crysis</Description>
+                        </div>
+                      </div>
+                      <Tooltip delay={0}>
+                        <Button
+                          variant="tertiary"
+                          isIconOnly
+                          className="text-muted hover:text-danger-soft-foreground"
+                          onPress={() =>
+                            useCrysisSessionStore.getState().logout()
+                          }
+                        >
+                          <LogOutIcon className="size-4" />
+                        </Button>
+                        <Tooltip.Content placement="top" className="bg-default">
+                          <p className="text-sm">Cerrar sesión Crysis</p>
+                        </Tooltip.Content>
+                      </Tooltip>
+                    </div>
+                    <CrysisNameEditorModal
+                      session={crysisSession}
+                      state={nameEditorModalState}
+                    />
+                  </div>
+                )}
                 <SettingsModal />
               </div>
             </Drawer.Body>

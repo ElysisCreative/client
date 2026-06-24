@@ -8,6 +8,7 @@ mod state;
 
 use commands::auth::*;
 use commands::config::*;
+use commands::crysis_auth::*;
 use commands::instance::*;
 use commands::modrinth::*;
 use commands::news::*;
@@ -115,6 +116,10 @@ fn main() {
       login_microsoft_devicecode,
       cancel_microsoft_devicecode,
       login_offline,
+      login_crysis,
+      get_crysis_session,
+      logout_crysis,
+      set_crysis_minecraft_name,
       refresh_account,
       get_minecraft_profile,
       get_skin_face,
