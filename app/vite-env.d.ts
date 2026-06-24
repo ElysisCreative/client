@@ -59,6 +59,24 @@ interface Account {
   };
 }
 
+// Identidad de cuenta Crysis (handoff del launcher). Alcance reducido devuelto
+// por GET /api/client/me. El bearer vive en el keychain (Rust), nunca acá.
+// `accountUuid` lo agrega el backend Rust: uuid de la cuenta offline derivada
+// (del nombre), para reconocerla en el listado de cuentas (no eliminable a mano).
+// Cambia si se edita el nombre.
+interface CrysisSession {
+  username: string;
+  displayName: string | null;
+  photoURL: string | null;
+  minecraft: {
+    id: string;
+    name: string;
+    premium: boolean;
+    verified: boolean;
+  } | null;
+  accountUuid: string;
+}
+
 type LoaderType = "fabric" | "forge" | "neoforge";
 type LoaderBuild = "latest" | (string & {});
 

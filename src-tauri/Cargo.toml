@@ -19,7 +19,7 @@ tauri-plugin-shell = "2.3"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 reqwest = { version = "0.12", features = ["stream", "json", "multipart"] }
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "net", "io-util", "time"] }
 zip = "0.6"
 futures-util = "0.3"
 walkdir = "2"
@@ -48,6 +48,12 @@ minecraft-java-rs-core = "0.2.1"
 tauri-plugin-deep-link = "2.4.9"
 lazy_static = "1.5.0"
 regex = "1"
+# State CSRF para el handoff de cuenta Crysis (login_crysis). 0.8 ya está en el
+# árbol; lo usamos para el `state` aleatorio del loopback.
+rand = "0.8"
+# Bearer de la sesión Crysis en el keychain del SO. Backends nativos por
+# plataforma; en Linux, secret-service vía zbus (puro Rust) + crypto-rust.
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 # Dev-only screenshot capture. Compiled in ONLY when the `dev-screenshot`
 # feature is enabled (e.g. `tauri dev --features dev-screenshot`); never part
