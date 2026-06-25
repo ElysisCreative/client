@@ -34,7 +34,7 @@ use super::auth::offline_uuid;
 #[cfg(debug_assertions)]
 const BASE_URL: &str = "http://localhost:3000";
 #[cfg(not(debug_assertions))]
-const BASE_URL: &str = "https://crysistudio.xyz";
+const BASE_URL: &str = "https://www.crysistudio.xyz";
 
 const KEYRING_SERVICE: &str = "CrysisClient";
 const KEYRING_USER: &str = "crysis-session";
