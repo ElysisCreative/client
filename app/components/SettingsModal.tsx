@@ -7,11 +7,17 @@ import {
   Label,
   Modal,
   NumberField,
+  Separator,
   Slider,
   Switch,
   Tabs,
 } from "@heroui/react";
-import { AppWindowIcon, Gamepad2Icon, SettingsIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  Gamepad2Icon,
+  SettingsIcon,
+  WifiIcon,
+} from "lucide-react";
 
 const version = await getVersion();
 
@@ -85,6 +91,11 @@ export default function SettingsModal() {
                       Instancias
                       <Tabs.Indicator />
                     </Tabs.Tab>
+                    <Tabs.Tab id="net">
+                      <WifiIcon className="size-4 mr-2" />
+                      Conexión
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
                   </Tabs.List>
                 </Tabs.ListContainer>
                 <Tabs.Panel id="app" className="px-4 overflow-y-auto">
@@ -102,15 +113,14 @@ export default function SettingsModal() {
                           className="justify-between"
                         >
                           <Switch.Content>
-                            <Label className="text-sm">Minimizar ventana</Label>
-                            <Description>
-                              Minimiza el cliente cuando se inicia una
-                              instancia.
-                            </Description>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            Minimizar ventana
                           </Switch.Content>
-                          <Switch.Control>
-                            <Switch.Thumb />
-                          </Switch.Control>
+                          <Description>
+                            Minimiza el cliente cuando se inicia una instancia.
+                          </Description>
                         </Switch>
                       </section>
                     </div>
@@ -134,14 +144,14 @@ export default function SettingsModal() {
                           className="justify-between"
                         >
                           <Switch.Content>
-                            <Label>Pantalla completa</Label>
-                            <Description>
-                              Forzar lanzamiento en pantalla completa
-                            </Description>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            Pantalla completa
                           </Switch.Content>
-                          <Switch.Control>
-                            <Switch.Thumb />
-                          </Switch.Control>
+                          <Description>
+                            Forzar lanzamiento en pantalla completa
+                          </Description>
                         </Switch>
                         <div className="flex gap-4">
                           <NumberField
@@ -229,6 +239,93 @@ export default function SettingsModal() {
                         <Description>
                           RAM detectada: {systemRamMb || "—"} MB
                         </Description>
+                      </section>
+                    </div>
+                  )}
+                </Tabs.Panel>
+                <Tabs.Panel id="net" className="px-4 overflow-y-auto">
+                  <h3 className="mb-6 font-semibold">
+                    Maneja la conexión y uso de recursos de red
+                  </h3>
+                  {app && (
+                    <div className="space-y-6">
+                      <section className="px-4 flex flex-col gap-3">
+                        <Slider
+                          minValue={1}
+                          maxValue={64}
+                          step={1}
+                          value={app.download_concurrency}
+                          onChange={(v) =>
+                            update(
+                              "app",
+                              "download_concurrency",
+                              v as number,
+                              false,
+                            )
+                          }
+                          onChangeEnd={(v) =>
+                            invoke("set_config", {
+                              key: "app.download_concurrency",
+                              value: v as number,
+                            })
+                          }
+                        >
+                          <div className="flex justify-between">
+                            <Label>Descargas simultáneas</Label>
+                            <Slider.Output />
+                          </div>
+                          <Slider.Track>
+                            {({ state }) => (
+                              <>
+                                <Slider.Fill />
+                                {state.values.map((_, i) => (
+                                  <Slider.Thumb key={i} index={i} />
+                                ))}
+                              </>
+                            )}
+                          </Slider.Track>
+                        </Slider>
+                        <Description>
+                          Número de archivos que se descargan a la vez al
+                          instalar una instancia. Bájalo si tu red es inestable.
+                        </Description>
+                        <Separator />
+                        <Switch
+                          isSelected={app.cloudflare_dns}
+                          onChange={(sel) =>
+                            update("app", "cloudflare_dns", sel)
+                          }
+                          className="justify-between"
+                        >
+                          <Switch.Content>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            DNS de Cloudflare (1.1.1.1)
+                          </Switch.Content>
+                          <Description>
+                            Resuelve las descargas vía DNS-over-HTTPS contra
+                            1.1.1.1. Actívalo solo si la instalación falla por
+                            un DNS bloqueado o secuestrado por tu red.
+                          </Description>
+                        </Switch>
+                        <Switch
+                          isSelected={app.force_ipv4}
+                          onChange={(sel) => update("app", "force_ipv4", sel)}
+                          className="justify-between"
+                        >
+                          <Switch.Content>
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                            Forzar IPv4
+                          </Switch.Content>
+                          <Description>
+                            Ignora las direcciones IPv6 al descargar. Actívalo
+                            si la instalación falla en tu red pero funciona con
+                            una VPN.
+                          </Description>
+                        </Switch>
                       </section>
                     </div>
                   )}

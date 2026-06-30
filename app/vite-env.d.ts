@@ -12,6 +12,9 @@ interface GameDefaultConfig {
 
 interface AppConfig {
   hide_on_launch: boolean;
+  cloudflare_dns: boolean;
+  force_ipv4: boolean;
+  download_concurrency: number;
 }
 
 interface Config {
