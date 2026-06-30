@@ -353,6 +353,10 @@ pub async fn launch_instance(
     mcp: None,
     intel_enabled_mac: false,
     skip_bundle_check: true,
+    force_ipv4: false,
+    // Resolución DNS por defecto: el lanzamiento no descarga (skip_bundle_check),
+    // así que el remedio DNS-over-HTTPS solo aplica a la descarga de la instancia.
+    dns: None,
   };
 
   let (tx, mut rx) = mpsc::channel::<LaunchEvent>(512);
@@ -468,6 +472,17 @@ pub async fn install_instance_files(
 
   let instance_dir = instance.path.clone();
   fs::create_dir_all(&instance_dir).ok();
+
+  // Descargas simultáneas de archivos de la instancia, configurable desde la
+  // pestaña "Conexión" (`app.download_concurrency`, limitado a 1–64). Aquí los
+  // archivos son muchos y pequeños, así que usamos 4× ese valor (máx. 256).
+  let download_concurrency = get_config()
+    .get("app")
+    .and_then(|a| a.get("download_concurrency"))
+    .and_then(|v| v.as_u64())
+    .map(|v| v.clamp(1, 64) as usize)
+    .unwrap_or(64)
+    * 4;
 
   // Load existing manifests (if any)
   let local_files_manifest_map = load_manifest(&instance_dir, "files_manifest.json");
@@ -727,7 +742,7 @@ pub async fn install_instance_files(
   let instance_id_task = instance_id.clone();
 
   stream::iter(to_download)
-    .for_each_concurrent(256, move |entry| {
+    .for_each_concurrent(download_concurrency, move |entry| {
       let client = client_task.clone();
       let instance_dir = instance_dir_task.clone();
       let app = app_task.clone();
@@ -1053,6 +1068,33 @@ pub async fn install_instance_full(
   )
   .await?;
 
+  // Ajustes de red/descarga configurables desde la pestaña "Conexión".
+  let config = get_config();
+  let app_cfg = config.get("app");
+  let app_bool = |key: &str| {
+    app_cfg
+      .and_then(|a| a.get(key))
+      .and_then(|v| v.as_bool())
+      .unwrap_or(false)
+  };
+
+  // Remedio opcional para redes con DNS roto/secuestrado: resolver todos los
+  // hosts vía DNS-over-HTTPS contra Cloudflare (1.1.1.1) en vez del resolutor
+  // del sistema.
+  let dns = if app_bool("cloudflare_dns") {
+    Some(std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1)))
+  } else {
+    None
+  };
+  // Fuerza IPv4 cuando la ruta IPv6 está rota (fallos que desaparecen con VPN).
+  let force_ipv4 = app_bool("force_ipv4");
+  // Workers concurrentes de descarga (el crate lo limita a 1–64).
+  let download_concurrency = app_cfg
+    .and_then(|a| a.get("download_concurrency"))
+    .and_then(|v| v.as_u64())
+    .map(|v| v as u32)
+    .unwrap_or(64);
+
   let loader_type =
     instance
       .loader_type
@@ -1100,7 +1142,7 @@ pub async fn install_instance_full(
     screen: ScreenConfig::default(),
     java: JavaOptions::default(),
     timeout_secs: 30,
-    download_concurrency: 400,
+    download_concurrency,
     verify: false,
     verify_concurrency: 4,
     game_args: vec![],
@@ -1109,6 +1151,8 @@ pub async fn install_instance_full(
     mcp: None,
     intel_enabled_mac: false,
     skip_bundle_check: !force,
+    force_ipv4,
+    dns,
   };
 
   let (tx, mut rx) = mpsc::channel::<LaunchEvent>(512);
