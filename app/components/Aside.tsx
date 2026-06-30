@@ -4,6 +4,7 @@ import GetByCode from "./GetByCode";
 import DLProgress from "./DLProgress";
 import MainMenu from "./MainMenu";
 import { HouseIcon, Icon, LibraryIcon } from "lucide-react";
+import ShirtIcon from "./icons/ShirtIcon";
 import { useInstanceStore } from "~/stores/instanceStore";
 import { useMemo } from "react";
 
@@ -14,10 +15,14 @@ const NAV_ITEMS = [
     Icon: HouseIcon,
   },
   {
-    path: "/xd",
+    path: "/biblioteca",
     name: "Biblioteca",
     Icon: LibraryIcon,
-    disabled: true,
+  },
+  {
+    path: "/skins",
+    name: "Skins",
+    Icon: ShirtIcon,
   },
 ];
 
@@ -39,14 +44,13 @@ export default function Aside() {
       <nav className="flex-1 flex flex-col justify-between">
         <div className="space-y-1">
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ path, name, Icon, ...props }) => (
+            {NAV_ITEMS.map(({ path, name, Icon }) => (
               <li key={path}>
                 <Tooltip delay={0}>
                   <Button
                     variant={location.pathname === path ? "secondary" : "ghost"}
                     size="lg"
                     isIconOnly
-                    isDisabled={props.disabled}
                     onPress={() => navigate(path)}
                   >
                     <Icon className="size-5" />

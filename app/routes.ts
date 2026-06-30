@@ -8,6 +8,8 @@ import {
 export default [
   layout("./layout.tsx", [
     index("./routes/home.tsx"),
+    route("biblioteca", "./routes/biblioteca.tsx"),
+    route("skins", "./routes/skins.tsx"),
     route("instance/:id", "./routes/instance.tsx"),
     route("*", "./routes/NotFound.tsx"),
   ]),
