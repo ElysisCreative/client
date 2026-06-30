@@ -126,6 +126,12 @@ fn main() {
       // logout,
       get_news,
       upload_skin_to_mojang,
+      load_skin_index,
+      load_skin_data_url,
+      load_all_skins,
+      add_skin,
+      update_skin,
+      delete_skin,
       open_instance_folder,
       rebuild_instance_manifests,
       #[cfg(feature = "dev-screenshot")]
