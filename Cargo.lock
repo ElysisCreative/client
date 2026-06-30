@@ -2775,9 +2775,9 @@ dependencies = [
 
 [[package]]
 name = "minecraft-java-rs-core"
-version = "0.2.1"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b84e214aeba1f3f48ccc86f93639165f621a4db451e4be816a807fb6aeb097a2"
+checksum = "a4cd0c9a8d7b625c190acca7b5fc787ae5f683552299f490ba1a569c5563a265"
 dependencies = [
  "async-trait",
  "flate2",
