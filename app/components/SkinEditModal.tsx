@@ -4,7 +4,6 @@ import {
   type SavedSkin,
 } from "~/stores/skinStore";
 import {
-  AlertDialog,
   Button,
   Label,
   Modal,
@@ -14,18 +13,27 @@ import {
 } from "@heroui/react";
 import { EditIcon } from "lucide-react";
 import SkinViewer from "./SkinViewer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function SkinEditModal({ skin }: { skin: SavedSkin }) {
-  const [armStyle, setArmStyle] = useState(skin.armStyle);
+  const [armStyle, setArmStyle] = useState<ArmStyle>("slim");
+  const modalState = useOverlayState();
 
   const handleSave = () => {
     useSkinStore.getState().update(skin.id, { armStyle: armStyle });
   };
 
+  useEffect(() => {
+    setArmStyle(skin.armStyle);
+  }, [skin, modalState.isOpen]);
+
+  useEffect(() => {
+    if (skin.newest) modalState.open();
+  }, [skin.newest]);
+
   return (
     <>
-      <Modal>
+      <Modal isOpen={modalState.isOpen} onOpenChange={modalState.setOpen}>
         <Button variant="secondary" size="sm" className="flex-1">
           <EditIcon />
           Editar
@@ -86,7 +94,7 @@ export default function SkinEditModal({ skin }: { skin: SavedSkin }) {
                     <Button slot="close" variant="tertiary" size="sm">
                       Cerrar
                     </Button>
-                    <Button size="sm" onPress={handleSave}>
+                    <Button slot="close" size="sm" onPress={handleSave}>
                       Guardar
                     </Button>
                   </div>
