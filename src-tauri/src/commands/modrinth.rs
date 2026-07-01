@@ -1,5 +1,6 @@
-use crysis_client::get_instances_dir;
-use tauri::command;
+use tauri::{command, State};
+
+use crate::state::AppState;
 
 #[command]
 pub async fn download_mod(url: String, path: String) -> Result<String, String> {
@@ -25,6 +26,7 @@ pub struct InstalledMod {
 
 #[command]
 pub fn get_installed_mods(
+  state: State<'_, AppState>,
   instance_id: String,
   project_type: String,
 ) -> Result<Vec<InstalledMod>, String> {
@@ -36,7 +38,11 @@ pub fn get_installed_mods(
     _ => "mods",
   };
 
-  let dir = get_instances_dir().join(&instance_id).join(folder);
+  // Resolver el path desde el manager.
+  let dir = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&instance_id)?.path.clone().join(folder)
+  };
 
   if !dir.exists() {
     return Ok(vec![]);
@@ -70,8 +76,16 @@ pub fn get_installed_mods(
 }
 
 #[command]
-pub fn toggle_mod(instance_id: String, filename: String, enabled: bool) -> Result<(), String> {
-  let dir = get_instances_dir().join(&instance_id).join("mods");
+pub fn toggle_mod(
+  state: State<'_, AppState>,
+  instance_id: String,
+  filename: String,
+  enabled: bool,
+) -> Result<(), String> {
+  let dir = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&instance_id)?.path.clone().join("mods")
+  };
 
   let current = dir.join(&filename);
 
@@ -93,8 +107,15 @@ pub fn toggle_mod(instance_id: String, filename: String, enabled: bool) -> Resul
 }
 
 #[command]
-pub fn delete_mod(instance_id: String, filename: String) -> Result<(), String> {
-  let dir = get_instances_dir().join(&instance_id).join("mods");
+pub fn delete_mod(
+  state: State<'_, AppState>,
+  instance_id: String,
+  filename: String,
+) -> Result<(), String> {
+  let dir = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&instance_id)?.path.clone().join("mods")
+  };
 
   let path = dir.join(&filename);
   if path.exists() {

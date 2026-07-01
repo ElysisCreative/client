@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useInstanceStore } from "~/stores/instanceStore";
 import {
@@ -133,20 +133,11 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
 }
 
 export default function Biblioteca() {
-  const installedInstances = useInstanceStore((state) => state.installed);
-  const provider = useInstanceStore((state) => state.provider);
+  const installed = useInstanceStore((state) => state.installed);
   const loading = useInstanceStore((state) => state.loading);
 
-  const instances = useMemo(
-    () => [...installedInstances.values()],
-    [installedInstances],
-  );
-
   useEffect(() => {
-    useInstanceStore.getState().init();
-    if (useInstanceStore.getState().installed.size === 0) {
-      useInstanceStore.getState().reload(provider);
-    }
+    useInstanceStore.getState().reload(useInstanceStore.getState().provider);
   }, []);
 
   return (
@@ -158,7 +149,7 @@ export default function Biblioteca() {
         <p className="sr-only">Biblioteca: instancias instaladas</p>
       </div>
       <div className="p-4">
-        {loading && instances.length === 0 ? null : instances.length === 0 ? (
+        {loading && installed.size === 0 ? null : installed.size === 0 ? (
           <Card className="w-max mx-auto pr-8">
             <Card.Content className="flex-row justify-center items-center">
               <img src="/images/mascot/crys/zzz.png" width="250" height="250" />
@@ -169,7 +160,7 @@ export default function Biblioteca() {
           </Card>
         ) : (
           <ul className="flex flex-col gap-1">
-            {instances.map((instance) => (
+            {[...installed.values()].map((instance) => (
               <li key={instance.id}>
                 <InstanceRow instance={instance} />
               </li>

@@ -25,6 +25,7 @@ export default function Layout() {
 
     useAuthStore.getState().init();
     useCrysisSessionStore.getState().init();
+    useInstanceStore.getState().init();
 
     window.addEventListener("contextmenu", preventContextMenu);
     return () => {

@@ -23,7 +23,6 @@ export default function Home() {
   };
 
   useEffect(() => {
-    useInstanceStore.getState().init();
     useInstanceStore.getState().reload(useInstanceStore.getState().provider);
   }, []);
 

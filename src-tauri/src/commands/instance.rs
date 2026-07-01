@@ -5,8 +5,7 @@ use tauri::{command, AppHandle, State};
 
 use chrono::Utc;
 use crysis_client::{
-  get_instances_dir, get_meta_dir, DownloadSpeedPayload, ProgressData, ProgressMethod::*,
-  ProgressPayload,
+  get_meta_dir, DownloadSpeedPayload, ProgressData, ProgressMethod::*, ProgressPayload,
 };
 use futures::stream::{self, StreamExt};
 use hex;
@@ -1344,31 +1343,55 @@ pub fn list_instances(state: State<'_, AppState>) -> Vec<InstalledInstance> {
   manager.instances.values().cloned().collect()
 }
 
-fn instance_dir(id: &str) -> PathBuf {
-  get_instances_dir().join(id)
+#[derive(Serialize, Clone)]
+pub struct UninstallInstanceResult {
+  pub deleted: bool,
+  pub path: String,
 }
 
 #[command]
-pub fn uninstall_instance(id: String, state: State<'_, AppState>) -> Result<(), String> {
-  let dir = instance_dir(&id);
-  if dir.exists() {
-    fs::remove_dir_all(&dir).map_err(|e| format!("Error borrando carpeta de instancia: {}", e))?;
-  }
+pub fn uninstall_instance(
+  id: String,
+  state: State<'_, AppState>,
+) -> Result<UninstallInstanceResult, String> {
+  // Resolver el path desde el manager.
+  let path = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&id)?.path.clone()
+  };
+
+  let deleted = if path.exists() {
+    fs::remove_dir_all(&path)
+      .map_err(|e| format!("Error borrando carpeta de instancia: {}", e))?;
+    true
+  } else {
+    false
+  };
 
   {
     let mut manager = state.instances.lock().unwrap();
     manager.remove_instance(&id);
   }
-  Ok(())
+  Ok(UninstallInstanceResult {
+    deleted,
+    path: path.to_string_lossy().into_owned(),
+  })
 }
 
 #[command]
-pub fn open_instance_folder(id: String) -> Result<(), String> {
-  let dir = instance_dir(&id);
-  if !dir.exists() {
-    return Err(format!("Carpeta no encontrada: {}", dir.display()));
+pub fn open_instance_folder(
+  id: String,
+  state: State<'_, AppState>,
+) -> Result<(), String> {
+  // Resolver el path desde el manager.
+  let path = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&id)?.path.clone()
+  };
+  if !path.exists() {
+    return Err(format!("Carpeta no encontrada: {}", path.display()));
   }
-  open::that(&dir).map_err(|e| e.to_string())
+  open::that(&path).map_err(|e| e.to_string())
 }
 
 #[command]

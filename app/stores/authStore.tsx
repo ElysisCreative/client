@@ -67,12 +67,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   logout: (uuid: string) => {
     if (!uuid) return;
-    let selected = get().selected;
-    const accounts = get().accounts;
+    const accounts = new Map(get().accounts);
     accounts.delete(uuid);
 
-    if (selected === uuid)
-      selected = accounts.values().next().value?.minecraft.uuid;
+    const selected =
+      get().selected === uuid
+        ? accounts.values().next().value?.minecraft.uuid
+        : get().selected;
     set({ selected, accounts });
     saveAccounts({ selected, accounts });
   },
@@ -80,8 +81,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   // Crysis: el uuid se deriva del nombre, así que cambia). Conserva la selección
   // si la vieja estaba seleccionada.
   replaceAccount: (oldUuid: string, account: Account) => {
-    const accounts = get().accounts;
     const wasSelected = get().selected === oldUuid;
+    const accounts = new Map(get().accounts);
     if (oldUuid !== account.minecraft.uuid) accounts.delete(oldUuid);
     accounts.set(account.minecraft.uuid, account);
     const selected = wasSelected ? account.minecraft.uuid : get().selected;
@@ -89,13 +90,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     saveAccounts({ selected, accounts });
   },
   select: async (uuid) => {
-    const accounts = get().accounts;
-    const selectedAcc = accounts.get(uuid);
+    const selectedAcc = get().accounts.get(uuid);
 
     if (selectedAcc) {
       set({ selected: uuid });
 
       const updated = (await refreshMicrosoftToken(selectedAcc)) || selectedAcc;
+      const accounts = new Map(get().accounts);
       accounts.set(uuid, updated);
       set({ selected: uuid, accounts });
       saveAccounts({ selected: uuid, accounts });
@@ -128,10 +129,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (selected) {
       const selectedAcc = accounts.get(selected)!;
       const updated = (await refreshMicrosoftToken(selectedAcc)) || selectedAcc;
-      accounts.set(updated.minecraft.uuid, updated);
+      const next = new Map(accounts);
+      next.set(updated.minecraft.uuid, updated);
 
-      set({ selected, accounts });
-      saveAccounts({ selected, accounts });
+      set({ selected, accounts: next });
+      saveAccounts({ selected, accounts: next });
     }
 
     listen<{ ok: boolean; data?: Account; error?: string }>(
@@ -152,7 +154,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           return;
         }
 
-        const accounts = get().accounts;
+        const accounts = new Map(get().accounts);
         accounts.set(payload.data.minecraft.uuid, payload.data);
         set({
           accounts,
