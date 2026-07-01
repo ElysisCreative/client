@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Chip,
+  Description,
   EmptyState,
   toast,
   useOverlayState,
@@ -147,7 +148,7 @@ function SkinUpload({ setPreview }: { setPreview: (id: string) => void }) {
       />
       <Button
         variant="secondary"
-        className="w-full h-auto flex-col items-center text-muted"
+        className="w-full h-auto aspect-[0.90/1] flex-col items-center text-muted"
         onPress={() => fileInputRef.current?.click()}
       >
         <PlusCircleIcon className="size-6" />
@@ -185,7 +186,7 @@ export default function Skins() {
         const skin = account?.minecraft.profile?.skins.find(
           (s) => s.state === "ACTIVE",
         );
-
+        if (!skin) return null;
         return {
           id: "",
           dataUrl: skin?.url,
@@ -236,12 +237,11 @@ export default function Skins() {
                 />
               ) : (
                 <div className="size-full flex flex-col items-center justify-center gap-2 text-muted">
-                  <UserRoundIcon className="size-10" />
-                  <p className="text-sm font-semibold">Sin skin seleccionada</p>
+                  <Description>Sin skin seleccionada</Description>
                 </div>
               )}
             </div>
-            <div>
+            <div className="flex flex-col items-center gap-1">
               <Button
                 variant="primary"
                 size="sm"
@@ -252,37 +252,31 @@ export default function Skins() {
                 {applying ? "Aplicando…" : "Aplicar"}
               </Button>
               {!isMicrosoft && (
-                <p className="text-xs text-muted">
+                <Description>
                   Solo las cuentas de Microsoft pueden cambiar su skin.
-                </p>
+                </Description>
               )}
             </div>
           </div>
           {/* Panel derecho: biblioteca */}
           <div className="min-h-0 h-full p-4 overflow-y-auto">
-            {loading && skins.length === 0 ? null : skins.length === 0 ? (
-              <EmptyState className="text-center">
-                Aún no tienes skins. Sube un PNG para empezar.
-              </EmptyState>
-            ) : (
-              <ul className="grid grid-cols-[repeat(auto-fit,minmax(140px,150px))] gap-4">
-                <SkinUpload setPreview={setPreviewId} />
-                {skins.map((skin) => {
-                  const isPreview = preview?.id === skin.id;
-                  const isActive = activeId === skin.id;
-                  return (
-                    <li key={skin.id}>
-                      <SkinPreview
-                        skin={skin}
-                        isPreview={isPreview}
-                        isActive={isActive}
-                        setPreview={setPreviewId}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(140px,150px))] gap-4">
+              <SkinUpload setPreview={setPreviewId} />
+              {skins.map((skin) => {
+                const isPreview = preview?.id === skin.id;
+                const isActive = activeId === skin.id;
+                return (
+                  <li key={skin.id}>
+                    <SkinPreview
+                      skin={skin}
+                      isPreview={isPreview}
+                      isActive={isActive}
+                      setPreview={setPreviewId}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
       )}
