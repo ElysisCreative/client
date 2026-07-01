@@ -105,7 +105,6 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
       >
         <AlertDialog.Container>
           <AlertDialog.Dialog>
-            <AlertDialog.Icon status="danger" />
             <AlertDialog.Header>
               <AlertDialog.Heading>Eliminar instancia</AlertDialog.Heading>
             </AlertDialog.Header>
@@ -115,8 +114,7 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
                 <span className="font-semibold text-foreground">
                   {instance.title}
                 </span>
-                ? Se borrarán sus archivos del disco y esta acción no se puede
-                deshacer.
+                ? Se borrarán sus archivos del disco.
               </p>
             </AlertDialog.Body>
             <AlertDialog.Footer>

@@ -15,6 +15,7 @@ export type SkinMeta = {
 export type SavedSkin = SkinMeta & {
   dataUrl: string;
   previewUrl?: string;
+  newest?: boolean;
 };
 
 // Puntero a la skin activa, guardado por cuenta: `active_skin_id:<uuid>`.
@@ -97,7 +98,15 @@ export const useSkinStore = create<SkinStore>((set, get) => ({
       dataUrl: data.dataUrl,
       previewUrl,
     });
-    set({ skins: [...get().skins, skin] });
+    set({
+      skins: [
+        ...get().skins,
+        {
+          ...skin,
+          newest: true,
+        },
+      ],
+    });
     return skin;
   },
 
