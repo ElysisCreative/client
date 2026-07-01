@@ -21,7 +21,7 @@ interface InstanceStore {
   install: (
     id: string,
   ) => Promise<{ instance?: Instance; code?: string | null } | never>;
-  remove: (id: string) => void;
+  remove: (id: string) => Promise<void>;
   reload: (launcherId: ProviderId) => Promise<void>;
   init: () => void;
 }
@@ -156,8 +156,9 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         javaVersion: instance.java_version,
         sugestedRam: instance.sugested_ram,
       });
-      installed.set(installedData.id, installedData);
-      set({ installed });
+      const next = new Map(get().installed);
+      next.set(installedData.id, installedData);
+      set({ installed: next });
     } catch (err) {
       console.error(err);
       toast.danger("No se pudo instalar la instancia", {
@@ -182,14 +183,49 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     }
     return { instance, code };
   },
-  remove: (id) => {
-    const installed = get().installed;
+  remove: async (id) => {
+    const original = get().installed.get(id);
+    if (!original) return;
+
+    const installed = new Map(get().installed);
     installed.delete(id);
     set({ installed });
 
     try {
-      invoke("uninstall_instance", { id });
-    } catch {}
+      // Si la instancia está corriendo, detenerla antes. En Windows los file
+      // locks del proceso Minecraft hacen que `remove_dir_all` falle; en
+      // macOS/Linux eliminar el cwd de un proceso vivo también es problemático.
+      if (get().running.includes(id)) {
+        try {
+          await invoke("stop_instance", { instanceId: id });
+        } catch (err) {
+          console.error("stop_instance failed; aborting uninstall", err);
+          toast.danger("No se pudo detener la instancia", {
+            description: "Cerrá Minecraft manualmente antes de eliminar.",
+          });
+          const reverted = new Map(get().installed);
+          reverted.set(id, original);
+          set({ installed: reverted });
+          return;
+        }
+      }
+
+      const result = await invoke<{ deleted: boolean; path: string }>(
+        "uninstall_instance",
+        { id },
+      );
+      if (!result.deleted) {
+        console.warn(
+          `uninstall_instance: carpeta no encontrada en ${result.path}, se limpió solo el estado`,
+        );
+      }
+    } catch (err) {
+      console.error("uninstall_instance failed", err);
+      toast.danger("No se pudo eliminar la instancia", {
+        description: "Reintentá o reiniciá el launcher.",
+      });
+      get().reload(get().provider);
+    }
   },
   reload: async (launcherId?: ProviderId) => {
     const providerId = launcherId || get().provider;
