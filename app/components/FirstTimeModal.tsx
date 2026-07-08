@@ -6,11 +6,11 @@ export default function FirstTimeModal() {
   const modalState = useOverlayState({ defaultOpen: true });
 
   useEffect(() => {
-    if (!localStorage.getItem("firstTime")) setFirstTime(true);
-    localStorage.setItem("firstTime", "yes");
+    if (!localStorage.getItem("first-time-welcome-message")) setFirstTime(true);
+    localStorage.setItem("first-time-welcome-message", "yes");
   }, []);
 
-  if (!isFirstTime) return null;
+  // if (!isFirstTime) return null;
 
   return (
     <Modal.Backdrop
@@ -19,22 +19,26 @@ export default function FirstTimeModal() {
     >
       <Modal.Container size="cover" className="ml-18 h-max lg:max-w-4xl">
         <Modal.Dialog className="flex-row">
-          <Modal.Header className="p-0!">
-            <img src="/images/mascot/crys/zzz.png" width="250" height="250" />
+          <Modal.Header className="px-0! justify-center">
+            <img
+              src="/images/mascot/crys/saludo.png"
+              className="w-60 h-60 object-contain"
+            />
           </Modal.Header>
           <Modal.Body className="pb-0! flex flex-col">
-            <Modal.Heading className="mb-2 text-foreground text-2xl font-semibold">
-              ¡Crys te da la bienvenida!
+            <Modal.Heading className="mb-2 text-foreground text-2xl font-semibold text-pretty">
+              ¡Crys te da la bienvenida a Crysis Client!
             </Modal.Heading>
             <div className="space-y-1">
               <p className="text-base text-foreground">
-                Crysis Client te dará acceso a nuestros eventos con facilidad.
+                Este te dará acceso a nuestras instancias y eventos con
+                facilidad.
               </p>
               <p>
                 - Inicia sesión con Microsoft o tu cuenta Crysis y comienza a
                 jugar.
               </p>
-              <p>- Cambia tu skin desde la app.</p>
+              <p>- Cambia tu skin desde el propio launcher.</p>
             </div>
             <div className="flex-1 py-3 space-y-2 flex flex-col justify-end">
               <p className="text-xs">
