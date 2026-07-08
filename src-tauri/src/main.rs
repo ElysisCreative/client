@@ -113,6 +113,7 @@ fn main() {
       get_running_instances,
       install_instance_files,
       install_instance_full,
+      install_minecraft,
       uninstall_instance,
       get_instances,
       get_instance,
