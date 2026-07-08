@@ -8,6 +8,7 @@ import {
   Card,
   Dropdown,
   Label,
+  Tooltip,
   useOverlayState,
 } from "@heroui/react";
 import { EllipsisVerticalIcon } from "lucide-react";
@@ -82,6 +83,35 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
               <Label>Lanzar</Label>
             </Dropdown.Item>
             <Dropdown.Item
+              id="verify-minecraft"
+              onAction={() =>
+                useInstanceStore
+                  .getState()
+                  .checkAndOnlyInstall("minecraft", instance.id)
+              }
+            >
+              <Label>Verificar Minecraft</Label>
+            </Dropdown.Item>
+            <Tooltip delay={0}>
+              <Dropdown.Item
+                id="verify-instance"
+                onAction={() =>
+                  useInstanceStore
+                    .getState()
+                    .checkAndOnlyInstall("instance", instance.id)
+                }
+              >
+                <Label>Verificar archivos de instancia</Label>
+              </Dropdown.Item>
+              <Tooltip.Content
+                placement="left"
+                offset={8}
+                className="min-w-fit text-balance"
+              >
+                <p>Esto puede remplazar archivos de configuración locales</p>
+              </Tooltip.Content>
+            </Tooltip>
+            <Dropdown.Item
               id="options"
               isDisabled
               onAction={() => navigate(`/instance/${instance.id}/options`)}
@@ -152,7 +182,10 @@ export default function Biblioteca() {
         {loading && installed.size === 0 ? null : installed.size === 0 ? (
           <Card className="w-max mx-auto pr-8">
             <Card.Content className="flex-row justify-center items-center">
-              <img src="/images/mascot/crys/zzz.png" width="250" height="250" />
+              <img
+                src="/images/mascot/crys/zzz.png"
+                className="w-60 h-60 object-contain"
+              />
               <p className="text-sm text-muted font-semibold">
                 Aún no tienes instancias instaladas
               </p>
