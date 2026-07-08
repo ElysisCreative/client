@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   Button,
+  ButtonGroup,
   Description,
   Label,
   Modal,
@@ -11,10 +13,13 @@ import {
   Slider,
   Switch,
   Tabs,
+  toast,
 } from "@heroui/react";
 import {
   AppWindowIcon,
+  FolderSearchIcon,
   Gamepad2Icon,
+  HardDriveIcon,
   SettingsIcon,
   WifiIcon,
 } from "lucide-react";
@@ -94,6 +99,11 @@ export default function SettingsModal() {
                     <Tabs.Tab id="net">
                       <WifiIcon className="size-4 mr-2" />
                       Conexión
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                    <Tabs.Tab id="storage">
+                      <HardDriveIcon className="size-4 mr-2" />
+                      Almacenamiento
                       <Tabs.Indicator />
                     </Tabs.Tab>
                   </Tabs.List>
@@ -326,6 +336,62 @@ export default function SettingsModal() {
                             una VPN.
                           </Description>
                         </Switch>
+                      </section>
+                    </div>
+                  )}
+                </Tabs.Panel>
+                <Tabs.Panel id="storage" className="px-4 overflow-y-auto">
+                  <h3 className="mb-6 font-semibold">
+                    Administrar almacenamiento
+                  </h3>
+                  {app && (
+                    <div className="space-y-6">
+                      <section className="px-4 flex flex-col gap-3">
+                        <div className="space-y-1">
+                          <Label className="block">Ruta de instalación</Label>
+                          <ButtonGroup variant="tertiary">
+                            <Button
+                              className="truncate"
+                              onPress={async () => {
+                                try {
+                                  await invoke("open_path", {
+                                    path: app.installation_directory,
+                                  });
+                                } catch (err) {
+                                  console.error(err);
+                                  toast.danger("No se pudo abrir la ruta", {
+                                    description:
+                                      "Verificá que la carpeta exista y volvé a intentar.",
+                                  });
+                                }
+                              }}
+                            >
+                              {app.installation_directory}
+                            </Button>
+                            <Button
+                              onPress={async () => {
+                                const selected = await open({
+                                  directory: true,
+                                  multiple: false,
+                                  defaultPath: app.installation_directory,
+                                });
+                                if (typeof selected === "string") {
+                                  update(
+                                    "app",
+                                    "installation_directory",
+                                    selected,
+                                  );
+                                }
+                              }}
+                            >
+                              <FolderSearchIcon className="size-4" />
+                            </Button>
+                          </ButtonGroup>
+                          <Description className="block mt-2">
+                            Carpeta donde se instala el juego, Java, las
+                            instancias y sus archivos.
+                          </Description>
+                        </div>
                       </section>
                     </div>
                   )}

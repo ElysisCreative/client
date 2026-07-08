@@ -108,6 +108,7 @@ fn main() {
     .invoke_handler(tauri::generate_handler![
       create_instance,
       list_instances,
+      open_path,
       launch_instance,
       stop_instance,
       get_running_instances,
