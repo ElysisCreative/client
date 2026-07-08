@@ -36,6 +36,13 @@ fn default_config() -> Value {
       },
       "app": {
           "hide_on_launch": false,
+          // Directorio donde se instalan Minecraft y las instancias (el
+          // `meta` de `minecraft_java_rs_core`). Configurable desde Ajustes;
+          // `get_meta_dir()` lo lee desde aquí con fallback a
+          // `<get_app_dir>/meta`. No confundir con `get_app_dir()`, que es
+          // el directorio fijo donde vive este mismo `config.json` y las
+          // skins del launcher.
+          "installation_directory": get_app_dir().join("meta").to_string_lossy(),
           "cloudflare_dns": false,
           "force_ipv4": false,
           "download_concurrency": 64
