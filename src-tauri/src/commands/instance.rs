@@ -1057,15 +1057,32 @@ pub async fn install_instance_full(
   force: bool,
   state: State<'_, AppState>,
 ) -> Result<(), String> {
-  let instance = install_instance_files(
+  install_instance_files(
     app.clone(),
     instance_id.clone(),
-    instance_code.clone(),
-    ignored_paths.clone(),
+    instance_code,
+    ignored_paths,
     force,
     state.clone(),
   )
   .await?;
+
+  install_minecraft(app, instance_id, force, state).await?;
+
+  Ok(())
+}
+
+#[command]
+pub async fn install_minecraft(
+  app: AppHandle,
+  instance_id: String,
+  force: bool,
+  state: State<'_, AppState>,
+) -> Result<(), String> {
+  let instance = {
+    let mut manager = state.instances.lock().unwrap();
+    manager.get_instance(&instance_id).unwrap()
+  };
 
   // Ajustes de red/descarga configurables desde la pestaña "Conexión".
   let config = get_config();
