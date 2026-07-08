@@ -22,6 +22,10 @@ interface InstanceStore {
   install: (
     id: string,
   ) => Promise<{ instance?: Instance; code?: string | null } | never>;
+  checkAndOnlyInstall: (
+    scope: "minecraft" | "instance",
+    id: string,
+  ) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
   reload: (launcherId: ProviderId) => Promise<void>;
   init: () => void;
@@ -182,6 +186,51 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return {};
     }
     return { instance, code };
+  },
+  checkAndOnlyInstall: async (scope, id) => {
+    const installed = get().installed;
+    if (!installed.has(id)) {
+      toast("Instancia no instalada", {
+        description:
+          "Solo se puede verificar o reinstalar una instancia ya instalada.",
+      });
+      return false;
+    }
+
+    const instance = installed.get(id);
+    const title = instance?.title ?? "la instancia";
+
+    try {
+      if (scope === "minecraft") {
+        await invoke("install_minecraft", {
+          instanceId: id,
+          force: true,
+        });
+        toast.success("Archivos de Minecraft verificados", {
+          description: title,
+        });
+      } else {
+        await invoke("install_instance_files", {
+          instanceId: id,
+          instanceCode: null,
+          ignoredPaths: [],
+          force: true,
+        });
+        toast.success("Archivos de instancia verificados", {
+          description: title,
+        });
+      }
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast.danger(`No se pudo verificar ${title}`, {
+        description:
+          scope === "minecraft"
+            ? "Error durante la verificación de Minecraft."
+            : "Error durante la verificación de los archivos de instancia.",
+      });
+      return false;
+    }
   },
   remove: async (id) => {
     const original = get().installed.get(id);
