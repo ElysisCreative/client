@@ -46,7 +46,18 @@ fn main() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
-    .plugin(tauri_plugin_log::Builder::new().build())
+    .plugin(
+      tauri_plugin_log::Builder::new()
+        .filter(|metadata| {
+          !matches!(
+            metadata.target(),
+            "tao::platform_impl::platform::event_loop::runner"
+              | "reqwest::retry"
+              | "reqwest::connect"
+          )
+        })
+        .build(),
+    )
     .plugin(tauri_plugin_shell::init())
     .on_window_event(|window, event| {
       if window.label() != "main" { return; }
