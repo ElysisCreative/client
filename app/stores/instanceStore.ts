@@ -8,6 +8,7 @@ import {
   PROVIDERS,
   type ProviderId,
 } from "~/data/providers.data";
+import { requestInstanceCode } from "~/utils/instanceCodeRequest";
 
 interface InstanceStore {
   provider: ProviderId;
@@ -17,7 +18,7 @@ interface InstanceStore {
   running: string[];
   pendingLaunch: string[];
   getBy: ({ code }: { code?: string }) => Promise<boolean>;
-  launch: (id: string, code?: string) => Promise<boolean>;
+  launch: (id: string) => Promise<boolean>;
   install: (
     id: string,
   ) => Promise<{ instance?: Instance; code?: string | null } | never>;
@@ -118,8 +119,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     if (sessionCode) localStorage.setItem(remote.id, sessionCode);
     let code = sessionCode || localStorage.getItem(remote.id);
     if (remote.locked && !code) {
-      // pedir codigo
-      code = prompt("codigo");
+      code = await requestInstanceCode();
       if (!code) {
         toast("Código necesario", {
           description: `Necesitas el codigo para poder jugar ${remote.title}`,
