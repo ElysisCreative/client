@@ -11,14 +11,34 @@ import {
 } from "@heroui/react";
 import { ArrowRightIcon, PlusCircleIcon } from "lucide-react";
 import { useState } from "react";
+import { useEffect } from "react";
+import { resolveInstanceCode } from "~/utils/instanceCodeRequest";
 
 export default function GetByCode() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLaunchRequest, setIsLaunchRequest] = useState(false);
+
+  useEffect(() => {
+    const openForLaunch = () => {
+      setCode("");
+      setIsLaunchRequest(true);
+      setIsOpen(true);
+    };
+    window.addEventListener("request-instance-code", openForLaunch);
+    return () => window.removeEventListener("request-instance-code", openForLaunch);
+  }, []);
 
   const handleCode = async (value: string) => {
     if (!value) return;
     setCode("");
+
+    if (isLaunchRequest) {
+      resolveInstanceCode(value);
+      setIsLaunchRequest(false);
+      return;
+    }
 
     const instance = (await getRemote({ code: value }))[0];
     if (!instance) {
@@ -32,16 +52,33 @@ export default function GetByCode() {
   };
 
   return (
-    <Modal>
+    <>
       <Tooltip delay={0}>
-        <Button variant="ghost" size="lg" isIconOnly>
+        <Button
+          variant="ghost"
+          size="lg"
+          isIconOnly
+          onPress={() => {
+            setIsLaunchRequest(false);
+            setIsOpen(true);
+          }}
+        >
           <PlusCircleIcon className="size-5" />
         </Button>
         <Tooltip.Content placement="right" offset={8} className="bg-default">
           <p className="text-sm">Colocar código</p>
         </Tooltip.Content>
       </Tooltip>
-      <Modal.Backdrop>
+      <Modal.Backdrop
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (!open && isLaunchRequest) {
+            resolveInstanceCode(null);
+            setIsLaunchRequest(false);
+          }
+        }}
+      >
         <Modal.Container>
           <Modal.Dialog>
             {(renderProps) => (
@@ -61,8 +98,8 @@ export default function GetByCode() {
                         onChange={(e) => setCode(e.currentTarget.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
-                            renderProps.close();
                             handleCode(code);
+                            renderProps.close();
                           }
                         }}
                         className="tracking-widest"
@@ -79,6 +116,6 @@ export default function GetByCode() {
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>
-    </Modal>
+    </>
   );
 }
