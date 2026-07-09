@@ -46,6 +46,7 @@ fn main() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
+    .plugin(tauri_plugin_window_state::Builder::default().build())
     .plugin(
       tauri_plugin_log::Builder::new()
         .filter(|metadata| {
@@ -86,8 +87,10 @@ fn main() {
         .cloned()
         .expect("missing `main` window config");
 
-      tauri::WebviewWindowBuilder::from_config(app.handle(), &win_config)?
-        .visible(false)
+      let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &win_config)?;
+      #[cfg(not(debug_assertions))]
+      let builder = builder.visible(false);
+      builder
         .on_navigation(|url| {
           let host = url.host_str().unwrap_or("");
           // Internal navigations (tauri://, dev server, asset:// …) load in-app;

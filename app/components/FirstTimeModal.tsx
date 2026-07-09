@@ -42,7 +42,7 @@ export default function FirstTimeModal() {
             </div>
             <div className="flex-1 py-3 space-y-2 flex flex-col justify-end">
               <p className="text-xs">
-                Al usar Crysis Client acepta nuestra{" "}
+                Al usar Crysis Client aceptas nuestra{" "}
                 <Link
                   href="http://crysistudio.xyz/client/policies"
                   className="inline text-xs"
