@@ -462,7 +462,7 @@ export default function MainMenu() {
                 >
                   Créditos
                 </Link>
-                <span className="leading-none text-accent">•</span>
+                <span className="leading-none text-accent text-xs">•</span>
                 <Link
                   href="http://crysistudio.xyz/client/policies"
                   className="text-xs leading-none"
