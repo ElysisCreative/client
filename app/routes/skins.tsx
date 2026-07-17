@@ -219,7 +219,10 @@ export default function Skins() {
 
       {!account ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-2">
-          <img src="/images/mascot/crys/zzz.png" width="200" height="200" />
+          <img
+            src="/images/mascot/crys/cables.png"
+            className="w-60 h-60 object-contain"
+          />
           <p className="text-sm text-muted font-semibold">
             Inicia sesión para gestionar tus skins
           </p>

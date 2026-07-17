@@ -40,7 +40,10 @@ export default function Instance({ params }: Route.ComponentProps) {
   if (!instance)
     return (
       <main className="flex-1 flex flex-col items-center justify-center gap-2">
-        <img src="/images/mascot/crys/zzz.png" width="200" height="200" />
+        <img
+          src="/images/mascot/crys/zzz.png"
+          className="w-60 h-60 object-contain"
+        />
         <p className="text-sm text-muted font-semibold">
           No se encontró la instancia
         </p>

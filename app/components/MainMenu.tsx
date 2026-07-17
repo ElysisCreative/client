@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { Link as LinkTo } from "react-router";
 import { useAuthStore } from "~/stores/authStore";
 import { useCrysisSessionStore } from "~/stores/crysisSessionStore";
 import {
@@ -17,6 +18,7 @@ import {
   Modal,
   type UseOverlayStateReturn,
   Input,
+  Link,
 } from "@heroui/react";
 import {
   ArrowRightIcon,
@@ -131,6 +133,8 @@ export default function MainMenu() {
 
   const crysisSession = useCrysisSessionStore((state) => state.session);
 
+  const menuDrawerState = useOverlayState();
+
   const selectPopoverState = useOverlayState();
   const loginPopoverState = useOverlayState();
   const [offlineUsername, setOfflineUsername] = useState("");
@@ -169,7 +173,10 @@ export default function MainMenu() {
   };
 
   return (
-    <Drawer>
+    <Drawer
+      isOpen={menuDrawerState.isOpen}
+      onOpenChange={menuDrawerState.setOpen}
+    >
       <Tooltip delay={0}>
         <Button
           variant={selectedAcc ? "ghost" : "tertiary"}
@@ -445,6 +452,24 @@ export default function MainMenu() {
                   </div>
                 )}
                 <SettingsModal />
+              </div>
+              <div className="flex justify-center items-center gap-x-1.5">
+                <Link
+                  className="text-xs leading-none"
+                  // @ts-expect-error
+                  render={(props) => <LinkTo {...props} to="/credits" />}
+                  onPress={() => menuDrawerState.close()}
+                >
+                  Créditos
+                </Link>
+                <span className="leading-none text-accent">•</span>
+                <Link
+                  href="http://crysistudio.xyz/client/policies"
+                  className="text-xs leading-none"
+                >
+                  Privacidad y datos
+                  <Link.Icon />
+                </Link>
               </div>
             </Drawer.Body>
           </Drawer.Dialog>
