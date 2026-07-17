@@ -10,7 +10,7 @@ export default function FirstTimeModal() {
     localStorage.setItem("first-time-welcome-message", "yes");
   }, []);
 
-  // if (!isFirstTime) return null;
+  if (!isFirstTime) return null;
 
   return (
     <Modal.Backdrop

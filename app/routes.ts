@@ -11,6 +11,7 @@ export default [
     route("biblioteca", "./routes/biblioteca.tsx"),
     route("skins", "./routes/skins.tsx"),
     route("instance/:id", "./routes/instance.tsx"),
+    route("credits", "./routes/credits.tsx"),
     route("*", "./routes/NotFound.tsx"),
   ]),
 ] satisfies RouteConfig;
