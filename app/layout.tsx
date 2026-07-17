@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet } from "react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { Toast } from "@heroui/react";
 import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
@@ -11,6 +12,8 @@ import DeviceCodeModal from "./components/DeviceCodeModal";
 import FirstTimeModal from "./components/FirstTimeModal";
 import { UpdateProvider } from "./context/updateContext";
 import { UpdateNotification } from "./components/UpdateNotification";
+
+const version = await getVersion();
 
 export default function Layout() {
   const provider = useInstanceStore((state) => state.provider);
@@ -62,6 +65,9 @@ export default function Layout() {
       <div className="flex-1 flex min-h-0">
         <Aside />
         <Outlet />
+        <span className="absolute bottom-1 right-4 text-muted/60 text-xs">
+          build-{version}
+        </span>
       </div>
       <DeviceCodeModal />
       <FirstTimeModal />
