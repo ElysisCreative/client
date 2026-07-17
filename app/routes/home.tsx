@@ -67,7 +67,10 @@ export default function Home() {
         {loading ? null : remoteInstances.length === 0 && !loading ? (
           <Card className="w-max mx-auto pr-8">
             <Card.Content className="flex-row justify-center items-center">
-              <img src="/images/mascot/crys/zzz.png" width="250" height="250" />
+              <img
+                src="/images/mascot/crys/zzz.png"
+                className="w-60 h-60 object-contain"
+              />
               <p className="text-sm text-muted font-semibold">
                 No se encontraron instancias en el proveedor seleccionado
               </p>
@@ -95,7 +98,7 @@ export default function Home() {
                       className="rounded-3xl"
                     />
                     <div className="absolute top-full px-4 py-1.5">
-                      <p className="text-sm 2xl:text-base font-semibold tracking-wide opacity-90 group-hover:opacity-100">
+                      <p className="text-sm xl:text-base font-semibold tracking-wide opacity-90 group-hover:opacity-100">
                         {instance.title}
                       </p>
                     </div>
