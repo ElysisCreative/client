@@ -7,6 +7,7 @@ import {
   type ProviderId,
 } from "~/data/providers.data";
 import { Button, Card, Label, ListBox, Select, type Key } from "@heroui/react";
+import { Megaphone } from "lucide-react";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -17,6 +18,10 @@ export default function Home() {
   const loading = useInstanceStore((state) => state.loading);
 
   const handleProviderChange = (value: Key | null) => {
+    if (value === "stackedhost-promo") {
+      window.open("https://stackedhost.com", "_blank", "noopener,noreferrer");
+      return;
+    }
     if (PROVIDERS.has((value as ProviderId) || "")) {
       useInstanceStore.getState().reload(value as ProviderId);
     }
@@ -59,10 +64,51 @@ export default function Home() {
                   <ListBox.ItemIndicator />
                 </ListBox.Item>
               ))}
+              <ListBox.Item
+                key="stackedhost-promo"
+                textValue=""
+                className="data-[selected=true]:hidden"
+              >
+                <div
+                  role="separator"
+                  className="border-t border-divider -mx-1 mb-1"
+                />
+                <div className="flex items-center gap-1.5">
+                  <Megaphone className="size-4 text-warning" />
+                  <Label className="text-xs text-muted">
+                    ¿Quieres tu propio proveedor?
+                  </Label>
+                </div>
+              </ListBox.Item>
             </ListBox>
           </Select.Popover>
         </Select>
       </div>
+      {!loading && (
+        <Card variant="transparent" className="mx-4 mb-2">
+          <Card.Content className="flex-row items-center gap-2 py-2 px-3">
+            <p className="text-xs text-muted flex-1">
+              StackedHost — ¿Quieres tu propio proveedor de instancias? El
+              servicio de alquiler del launcher white-label está disponible para
+              servidores y estudios.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 text-primary text-xs"
+              onPress={() =>
+                window.open(
+                  "https://stackedhost.com",
+                  "_blank",
+                  "noopener,noreferrer",
+                )
+              }
+            >
+              Más info
+            </Button>
+          </Card.Content>
+        </Card>
+      )}
       <div className="p-4">
         {loading ? null : remoteInstances.length === 0 && !loading ? (
           <Card className="w-max mx-auto pr-8">
@@ -98,7 +144,7 @@ export default function Home() {
                       className="rounded-3xl"
                     />
                     <div className="absolute top-full px-4 py-1.5">
-                      <p className="text-sm xl:text-base font-semibold tracking-wide opacity-90 group-hover:opacity-100">
+                      <p className="text-sm lg:text-base font-semibold tracking-wide opacity-90 group-hover:opacity-100">
                         {instance.title}
                       </p>
                     </div>
