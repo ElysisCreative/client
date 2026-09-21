@@ -26,8 +26,17 @@ export default function GetByCode() {
       setIsLaunchRequest(true);
       setIsOpen(true);
     };
+    const openForCode = () => {
+      setCode("");
+      setIsLaunchRequest(false);
+      setIsOpen(true);
+    };
     window.addEventListener("request-instance-code", openForLaunch);
-    return () => window.removeEventListener("request-instance-code", openForLaunch);
+    window.addEventListener("open-instance-code", openForCode);
+    return () => {
+      window.removeEventListener("request-instance-code", openForLaunch);
+      window.removeEventListener("open-instance-code", openForCode);
+    };
   }, []);
 
   const handleCode = async (value: string) => {
