@@ -12,7 +12,7 @@ export function UpdateNotification() {
     setClosing(true);
     setTimeout(() => {
       setDismissed(true);
-    }, 450);
+    }, 400);
   };
 
   if (status === "downloading")
@@ -22,7 +22,7 @@ export function UpdateNotification() {
           key="downloading-update"
           className={cn(
             "fixed bottom-3 left-21 max-w-72 animate-fade-in-up",
-            closing && "animate-fade-out-down",
+            closing && "animate-fade-out-down!",
           )}
         >
           <Card.Header>
@@ -42,7 +42,7 @@ export function UpdateNotification() {
           key="downloaded-update"
           className={cn(
             "fixed bottom-3 left-21 max-w-72 animate-fade-in-up",
-            closing && "animate-fade-out-down",
+            closing && "animate-fade-out-down!",
           )}
         >
           <Card.Header>
