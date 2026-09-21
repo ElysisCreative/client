@@ -14,7 +14,7 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 
 /// Guard env var: set on the re-exec'd process so we attempt the preload at most once.
-const PRELOAD_GUARD: &str = "CRYSIS_WAYLAND_PRELOAD";
+const PRELOAD_GUARD: &str = "ELYSIS_WAYLAND_PRELOAD";
 
 /// Candidate locations for the host's libwayland-client, most specific first.
 const SYSTEM_LIBWAYLAND: &[&str] = &[
@@ -69,5 +69,5 @@ pub fn ensure_system_wayland_preload() {
     .exec();
 
   // exec() only returns on failure — log and continue with a normal startup.
-  eprintln!("crysis: Wayland libwayland preload re-exec failed: {err}");
+  eprintln!("elysis: Wayland libwayland preload re-exec failed: {err}");
 }

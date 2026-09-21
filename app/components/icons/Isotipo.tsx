@@ -1,4 +1,4 @@
-export default function CrysisIsotipo({
+export default function ElysisIsotipo({
   ...props
 }: React.SVGProps<SVGSVGElement>) {
   return (
