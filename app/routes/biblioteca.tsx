@@ -18,6 +18,7 @@ const formatedLoaderType = {
   forge: "Forge",
   neoforge: "NeoForge",
   quilt: "Quilt",
+  legacyfabric: "Legacy Fabric",
 };
 
 function formatLastPlayed(value?: string | null): string {

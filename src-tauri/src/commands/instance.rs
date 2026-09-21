@@ -4,7 +4,7 @@ use tauri::Emitter;
 use tauri::{command, AppHandle, State};
 
 use chrono::Utc;
-use crysis_client::{
+use elysis_client::{
   get_meta_dir, DownloadSpeedPayload, ProgressData, ProgressMethod::*, ProgressPayload,
 };
 use futures::stream::{self, StreamExt};
@@ -392,7 +392,7 @@ pub async fn launch_instance(
           app_ev
             .emit(
               "instance-log",
-              crysis_client::InstanceLogPayload {
+              elysis_client::InstanceLogPayload {
                 instance_id: id_ev.clone(),
                 log_type,
                 content: line,
@@ -1360,6 +1360,33 @@ pub fn list_instances(state: State<'_, AppState>) -> Vec<InstalledInstance> {
   manager.instances.values().cloned().collect()
 }
 
+#[command]
+pub fn update_instance_settings(
+  instance_id: String,
+  width: u32,
+  height: u32,
+  fullscreen: bool,
+  memory_min_mb: u32,
+  memory_max_mb: u32,
+  state: State<'_, AppState>,
+) -> Result<InstalledInstance, String> {
+  if width < 640 || height < 480 {
+    return Err("La resolución mínima es 640 × 480".into());
+  }
+  if memory_min_mb < 512 || memory_min_mb > memory_max_mb {
+    return Err("El rango de memoria no es válido".into());
+  }
+
+  state.instances.lock().unwrap().update_instance_settings(
+    &instance_id,
+    width,
+    height,
+    fullscreen,
+    memory_min_mb,
+    memory_max_mb,
+  )
+}
+
 #[derive(Serialize, Clone)]
 pub struct UninstallInstanceResult {
   pub deleted: bool,
@@ -1378,8 +1405,7 @@ pub fn uninstall_instance(
   };
 
   let deleted = if path.exists() {
-    fs::remove_dir_all(&path)
-      .map_err(|e| format!("Error borrando carpeta de instancia: {}", e))?;
+    fs::remove_dir_all(&path).map_err(|e| format!("Error borrando carpeta de instancia: {}", e))?;
     true
   } else {
     false
@@ -1396,10 +1422,7 @@ pub fn uninstall_instance(
 }
 
 #[command]
-pub fn open_instance_folder(
-  id: String,
-  state: State<'_, AppState>,
-) -> Result<(), String> {
+pub fn open_instance_folder(id: String, state: State<'_, AppState>) -> Result<(), String> {
   // Resolver el path desde el manager.
   let path = {
     let mut manager = state.instances.lock().unwrap();

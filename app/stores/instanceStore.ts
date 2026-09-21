@@ -17,8 +17,10 @@ interface InstanceStore {
   loading: boolean;
   running: string[];
   pendingLaunch: string[];
+  pendingStop: string[];
   getBy: ({ code }: { code?: string }) => Promise<boolean>;
   launch: (id: string) => Promise<boolean>;
+  stop: (id: string) => Promise<boolean>;
   install: (
     id: string,
   ) => Promise<{ instance?: Instance; code?: string | null } | never>;
@@ -38,6 +40,7 @@ const getSavedProvider = (): ProviderId => {
 };
 
 let initialized = false;
+let loginToastId: string | null = null;
 
 export const useInstanceStore = create<InstanceStore>((set, get) => ({
   provider: getSavedProvider(),
@@ -46,6 +49,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   loading: false,
   running: [],
   pendingLaunch: [],
+  pendingStop: [],
 
   getBy: async ({ code }) => {
     if (!code) return false;
@@ -68,8 +72,26 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     const account = useAuthStore.getState().getSelected();
     const accessToken = account?.minecraft?.access_token;
 
-    if (!accessToken) {
-      toast("Inicia sesión para jugar");
+    if (!account || (account.type !== "offline" && !accessToken)) {
+      const toastOptions = {
+        description: "Elegí una cuenta para continuar.",
+        actionProps: {
+          children: "Iniciar sesión",
+          onPress: () => window.dispatchEvent(new Event("open-main-menu")),
+        },
+      };
+
+      if (loginToastId) {
+        toast.update(loginToastId, "Inicia sesión para jugar", toastOptions);
+      } else {
+        const id = toast("Inicia sesión para jugar", {
+          ...toastOptions,
+          onClose: () => {
+            if (loginToastId === id) loginToastId = null;
+          },
+        });
+        loginToastId = id;
+      }
       return false;
     }
     set({ pendingLaunch: [...get().pendingLaunch, id] });
@@ -95,7 +117,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         instanceId: instance.id,
         username: account.minecraft.name,
         uuid: account.minecraft.uuid,
-        accessToken,
+        accessToken: accessToken ?? "",
         xboxAccount: account.minecraft.xboxAccount,
         userProperties: account.minecraft.user_properties,
       });
@@ -103,6 +125,10 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       set({
         pendingLaunch: get().pendingLaunch.filter((s) => s !== id),
         running: [...get().running, id],
+        installed: new Map(get().installed).set(id, {
+          ...get().installed.get(id)!,
+          last_played: new Date().toISOString(),
+        }),
       });
     } catch (err) {
       console.error(err);
@@ -113,6 +139,23 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return false;
     }
     return true;
+  },
+  stop: async (id: string) => {
+    if (get().pendingStop.includes(id)) return false;
+    set({ pendingStop: [...get().pendingStop, id] });
+    try {
+      await invoke("stop_instance", { instanceId: id });
+      return true;
+    } catch (err) {
+      console.error(err);
+      set({
+        pendingStop: get().pendingStop.filter((instanceId) => instanceId !== id),
+      });
+      toast.danger("No se pudo detener la instancia", {
+        description: "Cerrá Minecraft manualmente y volvé a intentar.",
+      });
+      return false;
+    }
   },
   install: async (id: string) => {
     const installed = get().installed;
@@ -278,7 +321,12 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   },
   reload: async (launcherId?: ProviderId) => {
     const providerId = launcherId || get().provider;
-    set({ provider: launcherId, remote: [], loading: true });
+    const providerChanged = launcherId && launcherId !== get().provider;
+    set({
+      provider: providerId,
+      remote: providerChanged ? [] : get().remote,
+      loading: true,
+    });
     localStorage.setItem("selectedProvider", providerId);
 
     const listInstalled = (await invoke(
@@ -295,18 +343,26 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     }
     initialized = true;
 
+    invoke<string[]>("get_running_instances")
+      .then((running) => set({ running }))
+      .catch((err) => console.error("get_running_instances failed", err));
+
     listen<string>("minecraft-closed", (event) => {
       const instanceId = event.payload;
       set({
         running: get().running.filter((s) => s !== instanceId),
+        pendingStop: get().pendingStop.filter((s) => s !== instanceId),
       });
     });
 
     listen<string>("minecraft-corrupt", (event) => {
       const instanceId = event.payload;
+      const wasStopping = get().pendingStop.includes(instanceId);
       set({
         running: get().running.filter((s) => s !== instanceId),
+        pendingStop: get().pendingStop.filter((s) => s !== instanceId),
       });
+      if (wasStopping) return;
       toast.danger("Instalación corrupta", {
         description:
           "Minecraft cerró inesperadamente por archivos dañados. Reinstala la instancia para solucionarlo.",

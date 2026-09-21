@@ -1,5 +1,5 @@
 use chrono::Utc;
-use crysis_client::get_instances_dir;
+use elysis_client::get_instances_dir;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -56,7 +56,8 @@ impl InstanceManager {
   pub fn load_or_default() -> Self {
     let path = Self::get_path();
     if let Ok(data) = fs::read_to_string(&path) {
-      let instances: HashMap<String, InstalledInstance> = serde_json::from_str(&data).unwrap_or_default();
+      let instances: HashMap<String, InstalledInstance> =
+        serde_json::from_str(&data).unwrap_or_default();
       Self { instances }
     } else {
       Self {
@@ -144,6 +145,31 @@ impl InstanceManager {
           .join(", ")
       )
     })
+  }
+
+  pub fn update_instance_settings(
+    &mut self,
+    instance_id: &str,
+    width: u32,
+    height: u32,
+    fullscreen: bool,
+    memory_min_mb: u32,
+    memory_max_mb: u32,
+  ) -> Result<InstalledInstance, String> {
+    let instance = self
+      .instances
+      .get_mut(instance_id)
+      .ok_or_else(|| format!("Instancia '{}' no encontrada", instance_id))?;
+
+    instance.width = Some(width);
+    instance.height = Some(height);
+    instance.fullscreen = Some(fullscreen);
+    instance.memory_min = Some(format!("{}M", memory_min_mb));
+    instance.memory_max = Some(format!("{}M", memory_max_mb));
+
+    let updated = instance.clone();
+    self.save();
+    Ok(updated)
   }
 
   pub fn remove_instance(&mut self, id: &str) {
