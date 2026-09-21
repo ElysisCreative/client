@@ -8,7 +8,7 @@ mod state;
 
 use commands::auth::*;
 use commands::config::*;
-use commands::crysis_auth::*;
+use commands::elysis_auth::*;
 use commands::instance::*;
 use commands::modrinth::*;
 use commands::news::*;
@@ -29,10 +29,22 @@ fn main() {
   #[cfg(target_os = "linux")]
   linux_appimage::ensure_system_wayland_preload();
 
-  tauri::Builder::default()
+  let mut builder = tauri::Builder::default();
+
+  // MCP Bridge — solo en dev (debug_assertions + feature dev-mcp). No existe
+  // en builds release, así que no hay overhead ni riesgo de exponer IPC.
+  #[cfg(all(debug_assertions, feature = "dev-mcp"))]
+  {
+    builder = builder.plugin(tauri_plugin_mcp_bridge::init());
+  }
+
+  builder
     .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
       if let Some(url) = argv.get(1) {
-        println!("[deep-link] calling handle_oauth_deeplink with url: {}", url);
+        println!(
+          "[deep-link] calling handle_oauth_deeplink with url: {}",
+          url
+        );
         commands::auth::handle_oauth_deeplink(app, url);
         app.emit("deep-link", url).ok();
       }
@@ -46,7 +58,17 @@ fn main() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
-    .plugin(tauri_plugin_window_state::Builder::default().build())
+    .plugin(
+      tauri_plugin_window_state::Builder::default()
+        // Don't restore/track VISIBLE: release builds create the window
+        // hidden (`visible(false)`) and show it once the UI is ready, so
+        // restoring a stale "hidden" flag would make the app invisible.
+        .with_state_flags(
+          tauri_plugin_window_state::StateFlags::all()
+            - tauri_plugin_window_state::StateFlags::VISIBLE,
+        )
+        .build(),
+    )
     .plugin(
       tauri_plugin_log::Builder::new()
         .filter(|metadata| {
@@ -61,7 +83,9 @@ fn main() {
     )
     .plugin(tauri_plugin_shell::init())
     .on_window_event(|window, event| {
-      if window.label() != "main" { return; }
+      if window.label() != "main" {
+        return;
+      }
       if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         let app_state = window.app_handle().state::<state::AppState>();
         let has_running = !app_state.running.lock().unwrap().is_empty();
@@ -111,6 +135,7 @@ fn main() {
     .invoke_handler(tauri::generate_handler![
       create_instance,
       list_instances,
+      update_instance_settings,
       open_path,
       launch_instance,
       stop_instance,
@@ -132,10 +157,10 @@ fn main() {
       login_microsoft_devicecode,
       cancel_microsoft_devicecode,
       login_offline,
-      login_crysis,
-      get_crysis_session,
-      logout_crysis,
-      set_crysis_minecraft_name,
+      login_elysis,
+      get_elysis_session,
+      logout_elysis,
+      set_elysis_minecraft_name,
       refresh_account,
       get_minecraft_profile,
       get_skin_face,
