@@ -79,7 +79,7 @@ export default function SettingsModal() {
             </Modal.Header>
             <Modal.Body className="overflow-hidden">
               <Tabs orientation="vertical" className="h-full">
-                <Tabs.ListContainer>
+                 <Tabs.ListContainer className="bg-transparent">
                   <Tabs.List
                     aria-label="Secciones de configuración"
                     className="w-48 bg-transparent"
@@ -383,10 +383,10 @@ export default function SettingsModal() {
             </Modal.Body>
             <Modal.Footer className="justify-between">
               <p className="text-xs 2xl:text-sm text-muted">
-                Crysis Client v{version}
+                Elysis Client v{version}
               </p>
               <p className="text-xs 2xl:text-sm text-muted">
-                © {new Date().getFullYear()} Crysis Creative™
+                © {new Date().getFullYear()} Elysis Creative™
               </p>
             </Modal.Footer>
           </Modal.Dialog>

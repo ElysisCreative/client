@@ -5,14 +5,14 @@ import { toast } from "@heroui/react";
 import { useAuthStore } from "./authStore";
 
 /*
- * Sesión de cuenta Crysis (única, separada del listado de cuentas Minecraft).
- * El login se hace por handoff loopback + OTT en el backend (`login_crysis`);
+ * Sesión de cuenta Elysis (única, separada del listado de cuentas Minecraft).
+ * El login se hace por handoff loopback + OTT en el backend (`login_elysis`);
  * el bearer queda en el keychain del SO y acá solo guardamos la identidad de
  * alcance reducido. Al iniciar, el backend también agrega una cuenta `offline`
  * derivada al authStore vía el evento `login_result` (no se maneja aquí).
  */
-interface CrysisSessionState {
-  session: CrysisSession | null;
+interface ElysisSessionState {
+  session: ElysisSession | null;
   loading: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -22,7 +22,7 @@ interface CrysisSessionState {
 
 let initialized = false;
 
-export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
+export const useElysisSessionStore = create<ElysisSessionState>((set, get) => ({
   session: null,
   loading: false,
 
@@ -30,10 +30,10 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
     set({ loading: true });
     try {
       // Abre el navegador y arma el listener; el resultado llega por evento.
-      await invoke("login_crysis");
+      await invoke("login_elysis");
     } catch (e) {
       set({ loading: false });
-      toast.danger("No se pudo iniciar sesión con Crysis", {
+      toast.danger("No se pudo iniciar sesión con Elysis", {
         description: String(e),
       });
     }
@@ -42,11 +42,11 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
   logout: async () => {
     const session = get().session;
     try {
-      await invoke("logout_crysis");
+      await invoke("logout_elysis");
     } catch (e) {
-      console.error("Error cerrando sesión Crysis:", e);
+      console.error("Error cerrando sesión Elysis:", e);
     }
-    // La cuenta offline ligada a Crysis solo se va al deslogear (no se borra a
+    // La cuenta offline ligada a Elysis solo se va al deslogear (no se borra a
     // mano): la quitamos del listado junto con la sesión.
     if (session?.accountUuid) {
       useAuthStore.getState().logout(session.accountUuid);
@@ -56,10 +56,10 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
 
   setMinecraftName: async (name: string) => {
     const session = get().session;
-    if (!session) throw new Error("No hay una sesión Crysis activa");
+    if (!session) throw new Error("No hay una sesión Elysis activa");
     const oldUuid = session.accountUuid;
     // El backend valida (no premium, formato); devuelve la identidad actualizada.
-    const updated = await invoke<CrysisSession>("set_crysis_minecraft_name", {
+    const updated = await invoke<ElysisSession>("set_elysis_minecraft_name", {
       name,
     });
     set({ session: updated });
@@ -75,18 +75,18 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
 
   init: async () => {
     if (initialized) {
-      console.warn("useCrysisSessionStore is already initialized");
+       console.warn("useElysisSessionStore is already initialized");
       return;
     }
     initialized = true;
 
-    listen<{ ok: boolean; data?: CrysisSession; error?: string }>(
-      "crysis_login_result",
+    listen<{ ok: boolean; data?: ElysisSession; error?: string }>(
+      "elysis_login_result",
       ({ payload }) => {
         set({ loading: false });
         if (!payload.ok || !payload.data) {
           if (payload.error) {
-            toast.danger("No se pudo iniciar sesión con Crysis", {
+            toast.danger("No se pudo iniciar sesión con Elysis", {
               description: payload.error,
             });
           }
@@ -94,7 +94,7 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
         }
         set({ session: payload.data });
         toast(
-          `Sesión Crysis iniciada como ${
+          `Sesión Elysis iniciada como ${
             payload.data.displayName || payload.data.username
           }`,
         );
@@ -103,10 +103,10 @@ export const useCrysisSessionStore = create<CrysisSessionState>((set, get) => ({
 
     // Restaura la sesión guardada (valida el bearer del keychain contra la web).
     try {
-      const restored = await invoke<CrysisSession | null>("get_crysis_session");
+      const restored = await invoke<ElysisSession | null>("get_elysis_session");
       if (restored) set({ session: restored });
     } catch (e) {
-      console.error("Error restaurando sesión Crysis:", e);
+      console.error("Error restaurando sesión Elysis:", e);
     }
   },
 }));

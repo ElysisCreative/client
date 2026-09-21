@@ -78,7 +78,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     saveAccounts({ selected, accounts });
   },
   // Reemplaza una cuenta cuyo uuid cambió (p. ej. renombrar la cuenta offline de
-  // Crysis: el uuid se deriva del nombre, así que cambia). Conserva la selección
+  // Elysis: el uuid se deriva del nombre, así que cambia). Conserva la selección
   // si la vieja estaba seleccionada.
   replaceAccount: (oldUuid: string, account: Account) => {
     const wasSelected = get().selected === oldUuid;

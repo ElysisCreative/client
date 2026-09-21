@@ -1,8 +1,8 @@
 pub mod auth;
 pub mod config;
-pub mod crysis_auth;
 #[cfg(feature = "dev-screenshot")]
 pub mod dev;
+pub mod elysis_auth;
 pub mod instance;
 pub mod modrinth;
 pub mod news;
