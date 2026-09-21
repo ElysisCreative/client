@@ -5,7 +5,7 @@ use std::path::PathBuf;
 /// interno. NO se lee de `config.json` porque su valor se usa justamente para
 /// localizar el config — sería circular.
 pub fn get_app_dir() -> PathBuf {
-  dirs::data_dir().unwrap().join("CrysisClient")
+  dirs::data_dir().unwrap().join("ElysisClient")
 }
 
 /// Lee un valor de la sección `app` de `config.json` desde disco. Se usa un

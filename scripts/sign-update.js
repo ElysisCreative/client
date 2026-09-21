@@ -76,7 +76,7 @@ const platforms = {};
 
 if (p === "win32") {
   const dir = "target/release/bundle/nsis";
-  const exeName = `Crysis Client_${version}_x64-setup.exe`;
+  const exeName = `Elysis Client_${version}_x64-setup.exe`;
   const exePath = path.join(dir, exeName);
 
   if (!fs.existsSync(exePath)) {

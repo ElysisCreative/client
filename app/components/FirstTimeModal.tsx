@@ -27,7 +27,7 @@ export default function FirstTimeModal() {
           </Modal.Header>
           <Modal.Body className="pb-0! flex flex-col">
             <Modal.Heading className="mb-2 text-foreground text-2xl font-semibold text-pretty">
-              ¡Crys te da la bienvenida a Crysis Client!
+              ¡Elysis te da la bienvenida a Elysis Client!
             </Modal.Heading>
             <div className="space-y-1">
               <p className="text-base text-foreground">
@@ -35,16 +35,16 @@ export default function FirstTimeModal() {
                 facilidad.
               </p>
               <p>
-                - Inicia sesión con Microsoft o tu cuenta Crysis y comienza a
+                  - Inicia sesión con Microsoft o tu cuenta Elysis y comienza a
                 jugar.
               </p>
               <p>- Cambia tu skin desde el propio launcher.</p>
             </div>
             <div className="flex-1 py-3 space-y-2 flex flex-col justify-end">
               <p className="text-xs">
-                Al usar Crysis Client aceptas nuestra{" "}
+                Al usar Elysis Client aceptas nuestra{" "}
                 <Link
-                  href="http://crysistudio.xyz/client/policies"
+                  href="https://elysiscreative.com/client/policies"
                   className="inline text-xs"
                 >
                   política de privacidad y recolección de datos

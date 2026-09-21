@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0-rc",
-  "productName": "Crysis Client",
+  "productName": "Elysis Client",
   "version": "0.0.7",
-  "identifier": "CrysisClient",
+  "identifier": "ElysisClient",
   "build": {
     "beforeDevCommand": "pnpm dev:frontend",
     "beforeBuildCommand": "pnpm build",
@@ -10,13 +10,16 @@
     "devUrl": "http://localhost:5173"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",
         "create": false,
-        "title": "Crysis Client",
-        "width": 840,
-        "height": 512,
+        "title": "Elysis Client",
+        "width": 1150,
+        "height": 720,
+        "minWidth": 840,
+        "minHeight": 512,
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
@@ -48,12 +51,12 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxMzM1QzlERDMzMjhFMTMKUldRVGpqTFRuVnd6OFlMUlZqenVrYTZ0L21xREVDTE9GSHl6SE9DS096ZHJ4eFBqSjFvOVMrSzQK",
       "endpoints": [
-        "https://client-files.crysistudio.xyz/update/{{target}}/{{current_version}}"
+        "https://client-files.elysiscreative.com/update/{{target}}/{{current_version}}"
       ]
     },
     "deep-link": {
       "desktop": {
-        "schemes": ["crysisclient"]
+        "schemes": ["elysisclient"]
       }
     }
   }

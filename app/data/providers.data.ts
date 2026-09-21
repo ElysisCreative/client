@@ -1,11 +1,11 @@
-import CrysisIsotipo from "~/components/icons/Isotipo";
+import ElysisIsotipo from "~/components/icons/Isotipo";
 import BannedIcon from "~/components/icons/providers/BannedIcon";
 
 export const PROVIDERS_LIST = [
   {
     id: "crysis-launcher",
-    name: "Crysis Studio",
-    icon: CrysisIsotipo,
+    name: "Elysis Creative",
+    icon: ElysisIsotipo,
   },
   {
     id: "ban-game-launcher",

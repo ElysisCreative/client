@@ -41,7 +41,11 @@ pub fn get_installed_mods(
   // Resolver el path desde el manager.
   let dir = {
     let mut manager = state.instances.lock().unwrap();
-    manager.get_instance(&instance_id)?.path.clone().join(folder)
+    manager
+      .get_instance(&instance_id)?
+      .path
+      .clone()
+      .join(folder)
   };
 
   if !dir.exists() {
@@ -84,7 +88,11 @@ pub fn toggle_mod(
 ) -> Result<(), String> {
   let dir = {
     let mut manager = state.instances.lock().unwrap();
-    manager.get_instance(&instance_id)?.path.clone().join("mods")
+    manager
+      .get_instance(&instance_id)?
+      .path
+      .clone()
+      .join("mods")
   };
 
   let current = dir.join(&filename);
@@ -114,7 +122,11 @@ pub fn delete_mod(
 ) -> Result<(), String> {
   let dir = {
     let mut manager = state.instances.lock().unwrap();
-    manager.get_instance(&instance_id)?.path.clone().join("mods")
+    manager
+      .get_instance(&instance_id)?
+      .path
+      .clone()
+      .join("mods")
   };
 
   let path = dir.join(&filename);

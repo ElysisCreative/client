@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use crysis_client::get_app_dir;
+use elysis_client::get_app_dir;
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -53,7 +53,12 @@ fn default_config() -> Value {
 /// Valida `incoming` contra el tipo (y rango) que define `default_val` para la
 /// clave `section.key`. Devuelve el valor normalizado a guardar, o `None` si el
 /// valor es de un tipo incorrecto o no se puede sanear.
-fn valid_override(section: &str, key: &str, default_val: &Value, incoming: &Value) -> Option<Value> {
+fn valid_override(
+  section: &str,
+  key: &str,
+  default_val: &Value,
+  incoming: &Value,
+) -> Option<Value> {
   match default_val {
     Value::Bool(_) => incoming.as_bool().map(Value::from),
     Value::Number(_) => {

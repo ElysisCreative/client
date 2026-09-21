@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link as LinkTo } from "react-router";
 import { useAuthStore } from "~/stores/authStore";
-import { useCrysisSessionStore } from "~/stores/crysisSessionStore";
+import { useElysisSessionStore } from "~/stores/elysisSessionStore";
 import {
   Button,
   TextField,
@@ -34,13 +34,13 @@ import MicrosoftIcon from "./icons/MicrosoftIcon";
 import Isotipo from "./icons/Isotipo";
 import SettingsModal from "./SettingsModal";
 
-// Editor del nombre en juego de la cuenta offline ligada a Crysis.
+// Editor del nombre en juego de la cuenta offline ligada a Elysis.
 // Editable solo si la cuenta no es premium.
-function CrysisNameEditorModal({
+function ElysisNameEditorModal({
   session,
   state,
 }: {
-  session: CrysisSession;
+  session: ElysisSession;
   state: UseOverlayStateReturn;
 }) {
   const [value, setValue] = useState("");
@@ -56,7 +56,7 @@ function CrysisNameEditorModal({
     }
     setSaving(true);
     try {
-      await useCrysisSessionStore.getState().setMinecraftName(name);
+      await useElysisSessionStore.getState().setMinecraftName(name);
       state.close();
     } catch (e) {
       toast.danger("No se pudo actualizar el nombre", {
@@ -131,7 +131,7 @@ export default function MainMenu() {
   }, [selectedUUID]);
   const accountList = [...useAuthStore((state) => state.accounts).values()];
 
-  const crysisSession = useCrysisSessionStore((state) => state.session);
+  const elysisSession = useElysisSessionStore((state) => state.session);
 
   const menuDrawerState = useOverlayState();
 
@@ -140,6 +140,12 @@ export default function MainMenu() {
   const [offlineUsername, setOfflineUsername] = useState("");
 
   const nameEditorModalState = useOverlayState();
+
+  useEffect(() => {
+    const openMenu = () => menuDrawerState.open();
+    window.addEventListener("open-main-menu", openMenu);
+    return () => window.removeEventListener("open-main-menu", openMenu);
+  }, [menuDrawerState]);
 
   const getUserType = (type: string) => {
     switch (type) {
@@ -167,8 +173,8 @@ export default function MainMenu() {
     useAuthStore.getState().logout(uuid);
   };
 
-  const handleLoginCrysis = () => {
-    useCrysisSessionStore.getState().login();
+  const handleLoginElysis = () => {
+    useElysisSessionStore.getState().login();
     loginPopoverState.close();
   };
 
@@ -209,7 +215,7 @@ export default function MainMenu() {
         <Drawer.Content placement="left" className="ml-18">
           <Drawer.Dialog>
             <Drawer.Header>
-              <Drawer.Heading>Crysis Client</Drawer.Heading>
+              <Drawer.Heading>Elysis Client</Drawer.Heading>
             </Drawer.Header>
             <Drawer.Body className="flex flex-col gap-y-3">
               {selectedAcc && (
@@ -241,7 +247,7 @@ export default function MainMenu() {
                         </Description>
                       </div>
                     </div>
-                    <IconChevronDown className="text-muted group-data-[pressed=true]:rotate-180 transition-transform duratin-100" />
+                    <IconChevronDown className="text-muted group-data-[pressed=true]:rotate-180 transition-transform duration-100" />
                   </Button>
                   <Popover.Content>
                     <Popover.Dialog className="w-83.5 p-1.5">
@@ -282,18 +288,18 @@ export default function MainMenu() {
                                     ? "Seleccionada"
                                     : getUserType(acc.type)}
                                   {acc.minecraft.uuid ===
-                                    crysisSession?.accountUuid &&
-                                    " - Cuenta Crysis"}
+                                    elysisSession?.accountUuid &&
+                                    " - Cuenta Elysis"}
                                 </Description>
                               </div>
                             </Button>
                             {acc.minecraft.uuid ===
-                            crysisSession?.accountUuid ? (
+                            elysisSession?.accountUuid ? (
                               <Button
                                 variant="tertiary"
                                 size="sm"
                                 isIconOnly
-                                isDisabled={crysisSession.minecraft?.premium}
+                                isDisabled={elysisSession.minecraft?.premium}
                                 aria-label="Editar nombre"
                                 className="text-muted"
                                 onPress={() => {
@@ -360,13 +366,13 @@ export default function MainMenu() {
                       <Button
                         variant="tertiary"
                         fullWidth
-                        onPress={handleLoginCrysis}
+                        onPress={handleLoginElysis}
                       >
                         <Isotipo className="size-4" />
-                        Cuenta Crysis (offline)
+                        Cuenta Elysis (offline)
                       </Button>
                       {/* Login offline manual: solo en dev (en release la cuenta
-                          offline llega por el handoff de Crysis). */}
+                          offline llega por el handoff de Elysis). */}
                       {import.meta.env.DEV && (
                         <TextField
                           minLength={3}
@@ -404,18 +410,18 @@ export default function MainMenu() {
                 </Popover.Content>
               </Popover>
               <div className="mt-auto pt-4 space-y-3">
-                {crysisSession && (
+                {elysisSession && (
                   <div className="rounded-field bg-field p-2.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Avatar size="sm">
                           <Avatar.Image
-                            src={crysisSession.photoURL ?? undefined}
+                            src={elysisSession.photoURL ?? undefined}
                           />
                           <Avatar.Fallback>
                             {(
-                              crysisSession.displayName ||
-                              crysisSession.username
+                              elysisSession.displayName ||
+                              elysisSession.username
                             )
                               .slice(0, 2)
                               .toUpperCase()}
@@ -423,10 +429,10 @@ export default function MainMenu() {
                         </Avatar>
                         <div className="flex flex-col items-start min-w-0">
                           <Label className="truncate">
-                            {crysisSession.displayName ||
-                              crysisSession.username}
+                            {elysisSession.displayName ||
+                              elysisSession.username}
                           </Label>
-                          <Description>Cuenta Crysis</Description>
+                          <Description>Cuenta Elysis</Description>
                         </div>
                       </div>
                       <Tooltip delay={0}>
@@ -435,18 +441,18 @@ export default function MainMenu() {
                           isIconOnly
                           className="text-muted hover:text-danger-soft-foreground"
                           onPress={() =>
-                            useCrysisSessionStore.getState().logout()
+                            useElysisSessionStore.getState().logout()
                           }
                         >
                           <LogOutIcon className="size-4" />
                         </Button>
                         <Tooltip.Content placement="top" className="bg-default">
-                          <p className="text-sm">Cerrar sesión Crysis</p>
+                          <p className="text-sm">Cerrar sesión Elysis</p>
                         </Tooltip.Content>
                       </Tooltip>
                     </div>
-                    <CrysisNameEditorModal
-                      session={crysisSession}
+                    <ElysisNameEditorModal
+                      session={elysisSession}
                       state={nameEditorModalState}
                     />
                   </div>
@@ -464,7 +470,7 @@ export default function MainMenu() {
                 </Link>
                 <span className="leading-none text-accent text-xs">•</span>
                 <Link
-                  href="http://crysistudio.xyz/client/policies"
+                  href="https://elysiscreative.com/client/policies"
                   className="text-xs leading-none"
                 >
                   Privacidad y datos

@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{command, Emitter, Manager};
 
 const CLIENT_ID: &str = "09944520-8ecd-45b4-955d-264697e427db";
-const REDIRECT_URI_DEEPLINK: &str = "https://crysistudio.xyz/client-auth/callback";
+const REDIRECT_URI_DEEPLINK: &str = "https://elysiscreative.com/client-auth/callback";
 const REFRESH_BUFFER: i64 = 7200; // 2 hours (seconds) before token expire
 
 static PKCE_VERIFIER: Mutex<Option<String>> = Mutex::new(None);
@@ -32,7 +32,7 @@ fn emit_login_progress(app: &tauri::AppHandle, step: &str) {
 
 pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
   println!("[handle_oauth_deeplink] received url: {}", url);
-  if !url.starts_with("crysisclient://auth") {
+  if !url.starts_with("elysisclient://auth") {
     return;
   }
 
@@ -45,7 +45,11 @@ pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
   let code = query.split('&').find_map(|pair| {
     let (k, v) = pair.split_once('=')?;
     if k == "code" {
-      Some(urlencoding::decode(v).map(|s| s.into_owned()).unwrap_or_else(|_| v.to_string()))
+      Some(
+        urlencoding::decode(v)
+          .map(|s| s.into_owned())
+          .unwrap_or_else(|_| v.to_string()),
+      )
     } else {
       None
     }
@@ -54,7 +58,11 @@ pub fn handle_oauth_deeplink(app: &tauri::AppHandle, url: &str) {
   let oauth_error = query.split('&').find_map(|pair| {
     let (k, v) = pair.split_once('=')?;
     if k == "error" {
-      Some(urlencoding::decode(v).map(|s| s.into_owned()).unwrap_or_else(|_| v.to_string()))
+      Some(
+        urlencoding::decode(v)
+          .map(|s| s.into_owned())
+          .unwrap_or_else(|_| v.to_string()),
+      )
     } else {
       None
     }
@@ -137,7 +145,10 @@ pub async fn login_microsoft_devicecode(app: tauri::AppHandle) -> Result<Value, 
     .as_str()
     .ok_or("No device_code")?
     .to_string();
-  let user_code = json["user_code"].as_str().ok_or("No user_code")?.to_string();
+  let user_code = json["user_code"]
+    .as_str()
+    .ok_or("No user_code")?
+    .to_string();
   let verification_uri = json["verification_uri"]
     .as_str()
     .ok_or("No verification_uri")?
@@ -202,10 +213,7 @@ async fn poll_device_token(
     let res = match client
       .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
       .form(&[
-        (
-          "grant_type",
-          "urn:ietf:params:oauth:grant-type:device_code",
-        ),
+        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
         ("client_id", CLIENT_ID),
         ("device_code", device_code.as_str()),
       ])
@@ -375,7 +383,11 @@ async fn exchange_code(
   Ok((access_token, refresh_token))
 }
 
-async fn build_account(app: &tauri::AppHandle, ms_access_token: &str, ms_refresh_token: &str) -> Result<Value, String> {
+async fn build_account(
+  app: &tauri::AppHandle,
+  ms_access_token: &str,
+  ms_refresh_token: &str,
+) -> Result<Value, String> {
   let client = Client::new();
 
   emit_login_progress(app, "xbl");
@@ -602,7 +614,9 @@ pub fn get_skin_face(skin_base64: String) -> Result<String, String> {
   let scaled = composited.resize_exact(64, 64, imageops::FilterType::Nearest);
 
   let mut buf = std::io::Cursor::new(Vec::new());
-  scaled.write_to(&mut buf, ImageFormat::Png).map_err(|e| e.to_string())?;
+  scaled
+    .write_to(&mut buf, ImageFormat::Png)
+    .map_err(|e| e.to_string())?;
 
   Ok(STANDARD.encode(buf.into_inner()))
 }

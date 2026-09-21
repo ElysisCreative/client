@@ -6,7 +6,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { Toast } from "@heroui/react";
 import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
-import { useCrysisSessionStore } from "./stores/crysisSessionStore";
+import { useElysisSessionStore } from "./stores/elysisSessionStore";
 import Aside from "./components/Aside";
 import DeviceCodeModal from "./components/DeviceCodeModal";
 import FirstTimeModal from "./components/FirstTimeModal";
@@ -27,7 +27,7 @@ export default function Layout() {
     getCurrentWindow().show();
 
     useAuthStore.getState().init();
-    useCrysisSessionStore.getState().init();
+    useElysisSessionStore.getState().init();
     useInstanceStore.getState().init();
 
     window.addEventListener("contextmenu", preventContextMenu);

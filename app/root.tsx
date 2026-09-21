@@ -15,7 +15,7 @@ export default function App() {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Crysis Client</title>
+        <title>Elysis Client</title>
         <Links />
         <script>
           const provider = localStorage.getItem("selectedProvider") || "";

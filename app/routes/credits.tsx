@@ -6,12 +6,12 @@ export default function Credits() {
           <h2 className="font-semibold text-base">Aviso legal</h2>
           <div className="space-y-3 text-muted">
             <p>
-              Crysis Client es un launcher no oficial de Minecraft para
+              Elysis Client es un launcher no oficial de Minecraft para
               distribución y acceso a los modpacks/instancias del estudio de
-              eventos Crysis Creative.
+              eventos Elysis Creative.
             </p>
             <p>
-              El código fuente y su desarrollo pertenecen a Crysis Creative y a
+              El código fuente y su desarrollo pertenecen a Elysis Creative y a
               Fitzxel, y cualquiera de estos dos puede tomar acciones ante un
               aparente uso indebido, acceso a la fuente del código o a servicios
               internos nuestros usados por el launcher. La copia exacta del
@@ -29,7 +29,7 @@ export default function Credits() {
               listado de instancias disponibles y su descarga.
             </p>
             <p>
-              Ni Crysis Client, StackedHost ni Crysis Creative distribuyen
+              Ni Elysis Client, StackedHost ni Elysis Creative distribuyen
               assets licenciados del juego.
             </p>
           </div>

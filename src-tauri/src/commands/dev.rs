@@ -60,7 +60,11 @@ fn capture_window(window: &tauri::Window) -> Result<(), String> {
   for y in 0..ch {
     for x in 0..cw {
       let i = (((oy + y) * fw + (ox + x)) * 4) as usize;
-      out.put_pixel(x, y, image::Rgba([raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]));
+      out.put_pixel(
+        x,
+        y,
+        image::Rgba([raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]),
+      );
     }
   }
 
@@ -71,7 +75,7 @@ fn capture_window(window: &tauri::Window) -> Result<(), String> {
     .duration_since(UNIX_EPOCH)
     .map(|d| d.as_secs())
     .unwrap_or(0);
-  let path = dir.join(format!("crysis-{secs}.png"));
+  let path = dir.join(format!("elysis-{secs}.png"));
 
   out.save(&path).map_err(|e| e.to_string())?;
   reveal_in_file_manager(&path);
@@ -97,7 +101,7 @@ fn hwnd(window: &tauri::Window) -> Option<windows::Win32::Foundation::HWND> {
   let handle = window.window_handle().ok()?;
   match handle.as_raw() {
     RawWindowHandle::Win32(h) => Some(windows::Win32::Foundation::HWND(
-      h.hwnd.get() as *mut std::ffi::c_void,
+      h.hwnd.get() as *mut std::ffi::c_void
     )),
     _ => None,
   }
@@ -114,8 +118,11 @@ fn set_capture_style(window: &tauri::Window, capturing: bool) {
   };
   let Some(hwnd) = hwnd(window) else { return };
 
-  let corner: DWM_WINDOW_CORNER_PREFERENCE =
-    if capturing { DWMWCP_DONOTROUND } else { DWMWCP_DEFAULT };
+  let corner: DWM_WINDOW_CORNER_PREFERENCE = if capturing {
+    DWMWCP_DONOTROUND
+  } else {
+    DWMWCP_DEFAULT
+  };
   // 0xFFFFFFFE = DWMWA_COLOR_NONE (no border); 0xFFFFFFFF = DWMWA_COLOR_DEFAULT.
   let border: u32 = if capturing { 0xFFFF_FFFE } else { 0xFFFF_FFFF };
 

@@ -1,6 +1,6 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::Utc;
-use crysis_client::get_app_dir;
+use elysis_client::get_app_dir;
 use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -189,7 +189,10 @@ pub fn delete_skin(uuid: String, id: String) -> Result<(), String> {
     fs::remove_file(&png).map_err(|e| e.to_string())?;
   }
 
-  let metas: Vec<SkinMeta> = read_index(&uuid).into_iter().filter(|m| m.id != id).collect();
+  let metas: Vec<SkinMeta> = read_index(&uuid)
+    .into_iter()
+    .filter(|m| m.id != id)
+    .collect();
   write_index(&uuid, &metas)
 }
 
