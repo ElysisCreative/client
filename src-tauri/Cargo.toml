@@ -1,8 +1,8 @@
 [package]
-name = "crysis_client"
+name = "elysis_client"
 version = "0.0.4"
 description = ""
-authors = ["Crysis Creative"]
+authors = ["Elysis Creative"]
 license = ""
 repository = ""
 edition = "2021"
@@ -49,12 +49,16 @@ minecraft-java-rs-core = "0.4.1"
 tauri-plugin-deep-link = "2.4.9"
 lazy_static = "1.5.0"
 regex = "1"
-# State CSRF para el handoff de cuenta Crysis (login_crysis). 0.8 ya está en el
+# State CSRF para el handoff de cuenta Elysis (login_elysis). 0.8 ya está en el
 # árbol; lo usamos para el `state` aleatorio del loopback.
 rand = "0.8"
-# Bearer de la sesión Crysis en el keychain del SO. Backends nativos por
+# Bearer de la sesión Elysis en el keychain del SO. Backends nativos por
 # plataforma; en Linux, secret-service vía zbus (puro Rust) + crypto-rust.
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+# MCP Bridge — solo en modo dev. No se compila ni shippea en release.
+# Se habilita con `--features dev-mcp` (incluido en `pnpm dev`).
+tauri-plugin-mcp-bridge = "0.13"
 
 # Dev-only screenshot capture. Compiled in ONLY when the `dev-screenshot`
 # feature is enabled (e.g. `tauri dev --features dev-screenshot`); never part
@@ -66,6 +70,7 @@ raw-window-handle = { version = "0.6", optional = true }
 
 [features]
 dev-screenshot = ["dep:xcap", "dep:windows", "dep:raw-window-handle"]
+dev-mcp = []
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
