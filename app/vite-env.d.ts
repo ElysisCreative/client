@@ -63,12 +63,12 @@ interface Account {
   };
 }
 
-// Identidad de cuenta Crysis (handoff del launcher). Alcance reducido devuelto
+// Identidad de cuenta Elysis (handoff del launcher). Alcance reducido devuelto
 // por GET /api/client/me. El bearer vive en el keychain (Rust), nunca acá.
 // `accountUuid` lo agrega el backend Rust: uuid de la cuenta offline derivada
 // (del nombre), para reconocerla en el listado de cuentas (no eliminable a mano).
 // Cambia si se edita el nombre.
-interface CrysisSession {
+interface ElysisSession {
   username: string;
   displayName: string | null;
   photoURL: string | null;
@@ -81,7 +81,7 @@ interface CrysisSession {
   accountUuid: string;
 }
 
-type LoaderType = "fabric" | "forge" | "neoforge";
+type LoaderType = "fabric" | "forge" | "neoforge" | "quilt" | "legacyfabric";
 type LoaderBuild = "latest" | (string & {});
 
 interface Instance {
@@ -123,6 +123,7 @@ interface InstalledInstance {
   loader_build: LoaderBuild;
   icon?: string;
   landscape?: string;
+  path: string;
   java_version?: string | null;
   sugested_ram?: number | null; // MB
   width?: number | null;
@@ -161,4 +162,14 @@ interface InstanceLogPayload {
   instanceId: string;
   type: "info" | "debug" | "warn" | "error" | "fatal";
   content: string;
+}
+
+interface InstalledMod {
+  id: string;
+  name: string;
+  author: string;
+  version: string;
+  filename: string;
+  icon_url?: string | null;
+  enabled: boolean;
 }
