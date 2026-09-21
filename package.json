@@ -1,5 +1,5 @@
 {
-  "name": "crysis-client",
+  "name": "elysis-client",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -9,13 +9,16 @@
     "dev:frontend": "react-router dev",
     "typecheck": "react-router typegen && tsc",
     "tauri": "tauri",
-    "dev": "tauri dev --features dev-screenshot"
+    "dev": "tauri dev --features dev-screenshot,dev-mcp",
+    "dev:start": "./scripts/tauri-dev-start.sh",
+    "dev:stop": "./scripts/tauri-dev-stop.sh --all"
   },
   "dependencies": {
-    "@heroui/react": "^3.2.1",
-    "@heroui/styles": "^3.2.1",
+    "@heroui/react": "^3.2.6",
+    "@heroui/styles": "^3.2.6",
     "@react-router/fs-routes": "^8.2.0",
     "@react-router/node": "^8.1.0",
+    "@tanstack/react-virtual": "^3.14.13",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-deep-link": "^2.4.9",
     "@tauri-apps/plugin-dialog": "^2.7.1",
@@ -23,7 +26,7 @@
     "@tauri-apps/plugin-shell": "^2.3.5",
     "@tauri-apps/plugin-updater": "^2.10.1",
     "isbot": "^5.1.44",
-    "lucide-react": "^1.21.0",
+    "lucide-react": "^1.47.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -32,6 +35,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@hypothesi/tauri-mcp-cli": "^0.13.0",
     "@react-router/dev": "^8.2.0",
     "@tailwindcss/vite": "^4.3.1",
     "@tauri-apps/cli": "^2.11.3",
