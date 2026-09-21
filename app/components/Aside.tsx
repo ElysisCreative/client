@@ -110,30 +110,34 @@ function InstalledList() {
   const navigate = useNavigate();
 
   const installed = useInstanceStore((state) => state.installed);
-  const installedFiltered = useMemo(() => {
-    const current = installed.get(location.pathname.split("/")[2]);
-    return [...installed.values()].filter((i) => i.id !== current?.id);
-  }, [installed, location]);
+  const installedList = useMemo(() => [...installed.values()], [installed]);
 
   return (
     <ol className="group space-y-1">
-      {installedFiltered.map((i, idx) => {
+      {installedList.map((i, idx) => {
         const path = `/instance/${i.id}`;
+        const isCurrent = location.pathname === path;
 
         return (
           <li key={i.id}>
             <Tooltip delay={900}>
               <Button
-                variant="ghost"
+                variant={isCurrent ? "secondary" : "ghost"}
                 size="lg"
                 isIconOnly
-                className="instance-btn group-hover:translate-y-0! transition-transform ring-2 ring-background"
+                className="instance-btn group-hover:translate-y-0! transition-transform"
+                data-current={isCurrent}
                 style={{
                   translate: `0 -${idx * 20}px`,
                 }}
                 onPress={() => navigate(path)}
               >
-                <Avatar>
+                <Avatar
+                  className={cn(
+                    "transition-transform duration-150",
+                    isCurrent && "scale-75",
+                  )}
+                >
                   <Avatar.Image src={i.icon} />
                   <Avatar.Fallback>{i.title.slice(0, 2)}</Avatar.Fallback>
                 </Avatar>
@@ -149,10 +153,10 @@ function InstalledList() {
           </li>
         );
       })}
-      {installedFiltered.length > 3 && (
+      {installedList.length > 3 && (
         <Avatar className="ring-2 ring-background">
           <Avatar.Fallback className="text-xs">
-            +{installedFiltered.length - 3}
+            +{installedList.length - 3}
           </Avatar.Fallback>
         </Avatar>
       )}
