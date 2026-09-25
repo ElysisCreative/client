@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0-rc",
   "productName": "Elysis Client",
-  "version": "0.1.0",
-  "identifier": "ElysisClient",
+  "version": "0.1.1",
+  "identifier": "com.elysiscreative.client",
   "build": {
     "beforeDevCommand": "pnpm dev:frontend",
     "beforeBuildCommand": "pnpm build",
