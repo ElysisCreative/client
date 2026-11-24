@@ -151,6 +151,7 @@ fn main() {
       launch_instance,
       stop_instance,
       get_running_instances,
+      keeps_window_open,
       install_minecraft,
       uninstall_instance,
       download_mod,
