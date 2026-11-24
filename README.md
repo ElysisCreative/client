@@ -19,14 +19,16 @@ El código se distribuye bajo la [GNU General Public License v3.0](LICENSE) (`GP
 
 ### Marca y logos
 
-La GPL cubre el código, **no la marca**. Los nombres y logos de **Elysis Creative** y **Elysis Client** no están incluidos en la licencia: no se pueden reutilizar sin permiso previo de Elysis Creative.
+La GPL cubre el código, **no la marca**. Los nombres y logos de **Elysis Creative** y **Elysis Client**, y la mascota **CrysBot** (`public/images/mascot/`), no están incluidos en la licencia: no se pueden reutilizar sin permiso previo de Elysis Creative.
 
 Si distribuís una versión modificada:
 
-- usá otro nombre, otro logo y otro identificador de aplicación;
+- usá otro nombre, otro logo y otro identificador de aplicación, y reemplazá a CrysBot;
 - no la presentes como oficial ni como avalada por Elysis Creative.
 
 Podés mencionar los nombres para indicar de dónde viene el código.
+
+CrysBot fue modelado y texturizado por Suna y Drift.
 
 ### Contenido de terceros
 
