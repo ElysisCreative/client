@@ -93,6 +93,12 @@ impl AppState {
   pub fn is_installing(&self, bridge: &Bridge) -> bool {
     bridge.has_active_operations() || !self.reserved.lock().unwrap().is_empty()
   }
+
+  /// The main window must not be destroyed: files are being written
+  /// (close is refused) or a game is running (the window only hides).
+  pub fn keeps_window_open(&self, bridge: &Bridge) -> bool {
+    self.is_installing(bridge) || !self.running.lock().unwrap().is_empty()
+  }
 }
 
 pub struct Reservation {

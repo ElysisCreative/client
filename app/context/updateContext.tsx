@@ -8,6 +8,7 @@ import {
 } from "react";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { useInstanceStore } from "~/stores/instanceStore";
@@ -92,17 +93,17 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   // manual launch already runs the new version.
   //
   // NOTE: the JS `onCloseRequested` wrapper calls `window.destroy()` itself
-  // whenever the handler doesn't call `event.preventDefault()`. So we must
-  // preventDefault in every case where we DON'T want the window destroyed,
-  // otherwise the wrapper races against the Rust-side close handler
-  // (`main.rs`), which hides the window to keep the launcher alive in the
-  // background while a game is running.
+  // whenever the handler doesn't call `event.preventDefault()`, even if the
+  // Rust close handler (`main.rs`) prevented the close. So we must
+  // preventDefault whenever Rust keeps the window: an install is writing
+  // files (close refused) or a game is running (window hidden instead).
   useEffect(() => {
     let installing = false;
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
-      // A game is running: Rust hides the window (background mode). Block the
-      // wrapper's destroy() so that hide takes effect instead of force-closing.
-      if (useInstanceStore.getState().running.length > 0) {
+      const keepOpen = await invoke<boolean>("keeps_window_open").catch(
+        () => useInstanceStore.getState().running.length > 0,
+      );
+      if (keepOpen) {
         event.preventDefault();
         return;
       }

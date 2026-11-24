@@ -743,6 +743,13 @@ pub async fn stop_instance(instance_id: String, state: State<'_, AppState>) -> R
   Ok(())
 }
 
+/// Asked by the frontend's close handler, which otherwise destroys the
+/// window even when the Rust `CloseRequested` handler prevented the close.
+#[command]
+pub fn keeps_window_open(state: State<'_, AppState>, bridge: State<'_, Bridge>) -> bool {
+  state.keeps_window_open(&bridge)
+}
+
 #[command]
 pub fn get_running_instances(state: State<'_, AppState>) -> Vec<String> {
   state.running.lock().unwrap().keys().cloned().collect()
