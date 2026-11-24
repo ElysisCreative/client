@@ -29,7 +29,8 @@ Elysis Client — launcher de Minecraft como app de escritorio Tauri 2. Frontend
 | Comando backend nuevo | `src-tauri/src/commands/` + registro en `main.rs` | Sin registro no existe desde el frontend |
 | Lanzar/instalar MC | `src-tauri/src/commands/instance.rs` + `state/instance_manager.rs` | Hotspot, archivo grande |
 | Estado global frontend | `app/stores/` (zustand) | Events de backend → stores vía `listen()` |
-| Proveedores de instancias | `app/data/providers.data.ts` | Filter duro por `PROVIDERS` en `instanceStore.getRemote` |
+| Proveedores de instancias | `app/data/providers.data.ts` + `PROVIDERS` en `src-tauri/src/main.rs` | Mantener ambas listas iguales; el store filtra por `PROVIDERS` |
+| API y archivos de instancias | `app/utils/hostmylauncher.ts` + `app/stores/instanceStore.ts` | `@hostmylauncher/tauri` (bridge de `hostmylauncher-rs`): catálogo, códigos, sync/verify/repair |
 | Visor 3D de skins | `app/utils/SkinViewerGLTF.ts`, `app/components/SkinViewer.tsx` | three.js custom GLTF loader |
 | Versiones de release | `src-tauri/tauri.conf.json` (`version`) | Único disparador del workflow Release |
 | Firmar updates | `scripts/sign-update.js` | Updater con pubkey minisign |
@@ -37,7 +38,7 @@ Elysis Client — launcher de Minecraft como app de escritorio Tauri 2. Frontend
 ## CODE MAP
 
 Proyecto <100 archivos de código: ver STRUCTURE + WHERE TO LOOK. Hotspots por tamaño:
-`src-tauri/src/commands/instance.rs` (1525), `app/routes/instance.tsx` (941), `src-tauri/src/commands/auth.rs` (652), `app/utils/SkinViewerGLTF.ts` (562), `app/routes/home.tsx` (597).
+`src-tauri/src/commands/instance.rs` (~740), `app/routes/instance.tsx` (941), `src-tauri/src/commands/auth.rs` (652), `app/utils/SkinViewerGLTF.ts` (562), `app/routes/home.tsx` (597).
 
 ## CONVENTIONS
 
@@ -46,7 +47,8 @@ Proyecto <100 archivos de código: ver STRUCTURE + WHERE TO LOOK. Hotspots por t
 - Path alias `~/` → `app/` (tsconfig paths + `resolve.tsconfigPaths` en vite).
 - Tipos de ruta generados: `import type { Route } from "./+types/<route>"` (requiere `react-router typegen`, incluido en `pnpm typecheck`).
 - pnpm como package manager (workspace config presente). Nada de npm/yarn.
-- Estado no-persistente en localStorage: `selectedProvider`, códigos de instancia (`<id>` como key).
+- Estado no-persistente en localStorage: `selectedProvider`, códigos de instancia (`instance-code:<launcher>:<id>`, vía `instanceCodes`).
+- `@hostmylauncher/tauri` se instala desde git (rev fija en `package.json`) y compila con `prepare`: debe seguir en `allowBuilds` de `pnpm-workspace.yaml`. Las revisiones de `hostmylauncher` y `hostmylauncher-tauri` en `src-tauri/Cargo.toml` deben corresponder al mismo commit del bridge.
 
 ## ANTI-PATTERNS (THIS PROJECT)
 

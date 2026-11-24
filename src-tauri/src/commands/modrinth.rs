@@ -1,6 +1,7 @@
 use tauri::{command, State};
 
 use crate::state::AppState;
+use hostmylauncher_tauri::Bridge;
 
 #[command]
 pub async fn download_mod(url: String, path: String) -> Result<String, String> {
@@ -40,7 +41,7 @@ pub fn get_installed_mods(
 
   // Resolver el path desde el manager.
   let dir = {
-    let mut manager = state.instances.lock().unwrap();
+    let manager = state.instances.lock().unwrap();
     manager
       .get_instance(&instance_id)?
       .path
@@ -82,12 +83,14 @@ pub fn get_installed_mods(
 #[command]
 pub fn toggle_mod(
   state: State<'_, AppState>,
+  bridge: State<'_, Bridge>,
   instance_id: String,
   filename: String,
   enabled: bool,
 ) -> Result<(), String> {
+  let _reservation = state.reserve(&bridge, &instance_id)?;
   let dir = {
-    let mut manager = state.instances.lock().unwrap();
+    let manager = state.instances.lock().unwrap();
     manager
       .get_instance(&instance_id)?
       .path
@@ -117,11 +120,13 @@ pub fn toggle_mod(
 #[command]
 pub fn delete_mod(
   state: State<'_, AppState>,
+  bridge: State<'_, Bridge>,
   instance_id: String,
   filename: String,
 ) -> Result<(), String> {
+  let _reservation = state.reserve(&bridge, &instance_id)?;
   let dir = {
-    let mut manager = state.instances.lock().unwrap();
+    let manager = state.instances.lock().unwrap();
     manager
       .get_instance(&instance_id)?
       .path
