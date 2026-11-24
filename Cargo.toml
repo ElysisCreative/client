@@ -1,3 +1,10 @@
 [workspace]
 members = ["src-tauri"]
 resolver = "1"
+
+# Instance and Minecraft downloads hash every byte. Unoptimized, the hashers
+# slow `tauri dev` downloads several times; release builds are unaffected.
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

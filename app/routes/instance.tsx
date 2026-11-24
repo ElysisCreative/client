@@ -34,7 +34,7 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import type { Route } from "./+types/instance";
-import { getRemote, useInstanceStore } from "~/stores/instanceStore";
+import { getRemoteInstance, useInstanceStore } from "~/stores/instanceStore";
 
 type SectionId = "overview" | "content" | "logs" | "settings";
 type SettingsSaveStatus = "idle" | "saving" | "saved" | "error";
@@ -102,6 +102,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
   const [activeSection, setActiveSection] = useState<SectionId>("overview");
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
   const [mods, setMods] = useState<InstalledMod[]>([]);
   const [modsLoading, setModsLoading] = useState(false);
   const [logs, setLogs] = useState<InstanceLogPayload[]>([]);
@@ -136,7 +137,10 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
       try {
         const current = useInstanceStore.getState().installed.get(id);
         const [remoteResult, localResult, config, ramBytes] = await Promise.all([
-          getRemote({ id }),
+          getRemoteInstance(id).catch((error) => {
+            console.error("getRemoteInstance failed", error);
+            return null;
+          }),
           current
             ? Promise.resolve<InstalledInstance[] | null>(null)
             : invoke<InstalledInstance[]>("list_instances").catch((error) => {
@@ -168,7 +172,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
           memory_min: "512M",
           memory_max: "2048M",
         };
-        setRemote(remoteResult[0] ?? null);
+        setRemote(remoteResult);
         setSystemRamMb(
           ramBytes > 0 ? Math.max(512, Math.floor(ramBytes / 1024 / 1024)) : 8192,
         );
@@ -404,10 +408,26 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
           <Avatar.Fallback>{display.title.slice(0, 2)}</Avatar.Fallback>
         </Avatar>
         <h1 className="text-xl font-semibold">{display.title}</h1>
-        <p>Instalá esta instancia desde el inicio para poder administrarla.</p>
-        <Button variant="primary" onPress={() => navigate("/")}>
-          Volver al inicio
-        </Button>
+        <p>Instalá esta instancia para poder jugarla y administrarla.</p>
+        <div className="flex gap-2">
+          <Button variant="secondary" onPress={() => navigate("/")}>
+            Volver al inicio
+          </Button>
+          <Button
+            variant="primary"
+            isPending={installing}
+            onPress={async () => {
+              setInstalling(true);
+              try {
+                await useInstanceStore.getState().install(id);
+              } finally {
+                setInstalling(false);
+              }
+            }}
+          >
+            Instalar
+          </Button>
+        </div>
       </main>
     );
   }

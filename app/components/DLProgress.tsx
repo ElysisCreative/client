@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import type { OperationSnapshot } from "@hostmylauncher/tauri";
 import { useInstanceStore } from "~/stores/instanceStore";
+import { hml } from "~/utils/hostmylauncher";
 import {
   ProgressBar as ProgressBarUI,
   Button,
@@ -16,8 +18,77 @@ interface Progress {
   content?: string;
   value: number;
   indeterminate: boolean;
+  speed?: number;
 }
 type ProgressMap = Map<string, Progress>;
+
+type Counts = { current: number; total: number };
+
+/** What one sync/repair has reported so far. */
+interface OperationTrack {
+  /** Bytes downloaded across all the operation's files, over their total. */
+  bytes?: Counts;
+  /** Prepared entries out of the total; used when the byte total is unknown. */
+  entries?: Counts;
+  /** Recent `[time, bytes]` samples; the speed is measured across them. */
+  samples: [number, number][];
+  speed?: number;
+}
+
+/** Parallel downloads arrive in bursts; a short window smooths the speed. */
+const SPEED_WINDOW_MS = 3000;
+
+/** Folds a progress event into the operation's track. */
+function track(state: OperationTrack, snapshot: OperationSnapshot) {
+  const { progress } = snapshot;
+  if (!progress?.total) return;
+  const counts = { current: progress.current ?? 0, total: progress.total };
+  if (progress.stage === "install") state.entries = counts;
+  if (progress.stage !== "download") return;
+  // A retried file starts over; keep the bar from moving back.
+  const shown = Math.max(counts.current, state.bytes?.current ?? 0);
+  state.bytes = { current: shown, total: counts.total };
+  const now = performance.now();
+  const { samples } = state;
+  samples.push([now, counts.current]);
+  while (now - samples[0][0] > SPEED_WINDOW_MS) samples.shift();
+  const [at, bytes] = samples[0];
+  // Wait for a second of data before showing a speed.
+  if (now - at >= 1000) {
+    state.speed = Math.max(0, (counts.current - bytes) / ((now - at) / 1000));
+  }
+}
+
+/** Bridge snapshot → panel row: bytes while downloading, else entry counts. */
+function operationProgress(
+  snapshot: OperationSnapshot,
+  state: OperationTrack,
+): Omit<Progress, "content"> {
+  const stage = snapshot.progress?.stage;
+  const counts = state.bytes ?? state.entries;
+  const value = counts?.total
+    ? Math.floor((counts.current / counts.total) * 100)
+    : 0;
+  if (snapshot.kind === "verify" || stage === "verify") {
+    return { label: "Verificando Instancia", value: 0, indeterminate: true };
+  }
+  if (!stage || stage === "fetching_files") {
+    return { label: "Preparando Instancia", value: 0, indeterminate: true };
+  }
+  const label =
+    stage === "extract"
+      ? "Extrayendo Instancia"
+      : snapshot.kind === "repair"
+        ? "Reparando Instancia"
+        : "Descargando Instancia";
+  const downloading = state.bytes && state.bytes.current < state.bytes.total;
+  return {
+    label,
+    value,
+    indeterminate: !counts,
+    speed: downloading ? state.speed : undefined,
+  };
+}
 
 function formatSpeed(bps: number): string {
   if (bps >= 1_048_576) return `${(bps / 1_048_576).toFixed(1)} MB/s`;
@@ -62,6 +133,9 @@ export default function DLProgress() {
   );
   const [minecraftProgress, setMinecraftProgress] = useState<Progress>();
   const [downloadSpeed, setDownloadSpeed] = useState<number>();
+  // Titles are read when events arrive, without resubscribing on each change.
+  const installedRef = useRef(installedInstances);
+  installedRef.current = installedInstances;
 
   const total = useMemo(() => {
     const all = [...instanceProgress.values()];
@@ -88,35 +162,37 @@ export default function DLProgress() {
     });
   };
 
+  // Provider-file operations (sync/verify/repair) from the bridge.
+  useEffect(() => {
+    const sequences = new Map<string, number>();
+    const tracks = new Map<string, OperationTrack>();
+    return hml.subscribeOperations(
+      (snapshot) => {
+        const { operationId, instanceId, sequence, status } = snapshot;
+        // Events are best-effort and may repeat or arrive late.
+        if (sequence <= (sequences.get(operationId) ?? -1)) return;
+        sequences.set(operationId, sequence);
+        if (status === "succeeded" || status === "failed") {
+          tracks.delete(operationId);
+          removeInstanceProgress(instanceId);
+          return;
+        }
+        const state = tracks.get(operationId) ?? { samples: [] };
+        tracks.set(operationId, state);
+        track(state, snapshot);
+        addInstanceProgress(instanceId, {
+          ...operationProgress(snapshot, state),
+          content: installedRef.current.get(instanceId)?.title,
+        });
+      },
+      (error) => console.error("operation subscription failed", error),
+    );
+  }, []);
+
   useEffect(() => {
     let unlisten: (() => void)[] = [];
     (async () => {
       unlisten = [
-        await listen<ProgressPayload>("instance-progress", (event) => {
-          const {
-            values: [current, total],
-            method,
-            indeterminate,
-            data,
-          } = event.payload;
-          const percent = Math.floor((current / total) * 100);
-          if (data?.instanceId) {
-            addInstanceProgress(data.instanceId, {
-              label:
-                method === "download"
-                  ? "Descargando Instancia"
-                  : method === "check"
-                    ? "Verificando Instancia"
-                    : "Extrayendo Instancia",
-              content: installedInstances.get(data.instanceId)?.title,
-              value: percent,
-              indeterminate,
-            });
-          }
-        }),
-        await listen<string>("instance-done", (event) => {
-          removeInstanceProgress(event.payload);
-        }),
         await listen<ProgressPayload>("minecraft-progress", (event) => {
           const {
             values: [current, total],
@@ -155,7 +231,7 @@ export default function DLProgress() {
       ];
     })();
     return () => unlisten.forEach((fn) => fn());
-  }, [installedInstances]);
+  }, []);
 
   if (instanceProgress.size === 0 && !minecraftProgress) return null;
 
@@ -186,7 +262,7 @@ export default function DLProgress() {
       </Button>
       <Tooltip.Content placement="right" offset={8} className="p-4">
         {[...instanceProgress.values()].map((p, i) => (
-          <ProgressBar key={i} progress={p} />
+          <ProgressBar key={i} progress={p} speed={p.speed} />
         ))}
         {minecraftProgress && (
           <ProgressBar progress={minecraftProgress} speed={downloadSpeed} />
