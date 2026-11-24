@@ -18,21 +18,54 @@ interface Progress {
   content?: string;
   value: number;
   indeterminate: boolean;
+  speed?: number;
 }
 type ProgressMap = Map<string, Progress>;
 
-/** Prepared entries out of the total: the overall indicator of a sync/repair. */
 type Counts = { current: number; total: number };
 
-/**
- * Bridge snapshot → panel row. Parallel downloads interleave per-file byte
- * events, so the bar follows the `install` entry counts instead.
- */
+/** What one sync/repair has reported so far. */
+interface OperationTrack {
+  /** Bytes downloaded across all the operation's files, over their total. */
+  bytes?: Counts;
+  /** Prepared entries out of the total; used when the byte total is unknown. */
+  entries?: Counts;
+  /** Recent `[time, bytes]` samples; the speed is measured across them. */
+  samples: [number, number][];
+  speed?: number;
+}
+
+/** Parallel downloads arrive in bursts; a short window smooths the speed. */
+const SPEED_WINDOW_MS = 3000;
+
+/** Folds a progress event into the operation's track. */
+function track(state: OperationTrack, snapshot: OperationSnapshot) {
+  const { progress } = snapshot;
+  if (!progress?.total) return;
+  const counts = { current: progress.current ?? 0, total: progress.total };
+  if (progress.stage === "install") state.entries = counts;
+  if (progress.stage !== "download") return;
+  // A retried file starts over; keep the bar from moving back.
+  const shown = Math.max(counts.current, state.bytes?.current ?? 0);
+  state.bytes = { current: shown, total: counts.total };
+  const now = performance.now();
+  const { samples } = state;
+  samples.push([now, counts.current]);
+  while (now - samples[0][0] > SPEED_WINDOW_MS) samples.shift();
+  const [at, bytes] = samples[0];
+  // Wait for a second of data before showing a speed.
+  if (now - at >= 1000) {
+    state.speed = Math.max(0, (counts.current - bytes) / ((now - at) / 1000));
+  }
+}
+
+/** Bridge snapshot → panel row: bytes while downloading, else entry counts. */
 function operationProgress(
   snapshot: OperationSnapshot,
-  counts: Counts | undefined,
+  state: OperationTrack,
 ): Omit<Progress, "content"> {
   const stage = snapshot.progress?.stage;
+  const counts = state.bytes ?? state.entries;
   const value = counts?.total
     ? Math.floor((counts.current / counts.total) * 100)
     : 0;
@@ -48,7 +81,13 @@ function operationProgress(
       : snapshot.kind === "repair"
         ? "Reparando Instancia"
         : "Descargando Instancia";
-  return { label, value, indeterminate: !counts };
+  const downloading = state.bytes && state.bytes.current < state.bytes.total;
+  return {
+    label,
+    value,
+    indeterminate: !counts,
+    speed: downloading ? state.speed : undefined,
+  };
 }
 
 function formatSpeed(bps: number): string {
@@ -126,26 +165,23 @@ export default function DLProgress() {
   // Provider-file operations (sync/verify/repair) from the bridge.
   useEffect(() => {
     const sequences = new Map<string, number>();
-    const counts = new Map<string, Counts>();
+    const tracks = new Map<string, OperationTrack>();
     return hml.subscribeOperations(
       (snapshot) => {
-        const { operationId, instanceId, sequence, status, progress } = snapshot;
+        const { operationId, instanceId, sequence, status } = snapshot;
         // Events are best-effort and may repeat or arrive late.
         if (sequence <= (sequences.get(operationId) ?? -1)) return;
         sequences.set(operationId, sequence);
         if (status === "succeeded" || status === "failed") {
-          counts.delete(operationId);
+          tracks.delete(operationId);
           removeInstanceProgress(instanceId);
           return;
         }
-        if (progress?.stage === "install" && progress.total) {
-          counts.set(operationId, {
-            current: progress.current ?? 0,
-            total: progress.total,
-          });
-        }
+        const state = tracks.get(operationId) ?? { samples: [] };
+        tracks.set(operationId, state);
+        track(state, snapshot);
         addInstanceProgress(instanceId, {
-          ...operationProgress(snapshot, counts.get(operationId)),
+          ...operationProgress(snapshot, state),
           content: installedRef.current.get(instanceId)?.title,
         });
       },
@@ -226,7 +262,7 @@ export default function DLProgress() {
       </Button>
       <Tooltip.Content placement="right" offset={8} className="p-4">
         {[...instanceProgress.values()].map((p, i) => (
-          <ProgressBar key={i} progress={p} />
+          <ProgressBar key={i} progress={p} speed={p.speed} />
         ))}
         {minecraftProgress && (
           <ProgressBar progress={minecraftProgress} speed={downloadSpeed} />

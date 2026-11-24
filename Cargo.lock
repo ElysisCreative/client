@@ -2013,7 +2013,7 @@ dependencies = [
 [[package]]
 name = "hostmylauncher"
 version = "0.1.0"
-source = "git+https://github.com/HostMyLauncher/hostmylauncher-rs?rev=289dd7119738208fe0cd6107520b4ea3baa9720f#289dd7119738208fe0cd6107520b4ea3baa9720f"
+source = "git+https://github.com/HostMyLauncher/hostmylauncher-rs?rev=95b06db7c4110ee9ff58ada8aef34b69833061fd#95b06db7c4110ee9ff58ada8aef34b69833061fd"
 dependencies = [
  "futures",
  "hex",
@@ -2034,7 +2034,7 @@ dependencies = [
 [[package]]
 name = "hostmylauncher-tauri"
 version = "0.1.0"
-source = "git+https://github.com/HostMyLauncher/hostmylauncher-tauri?rev=163ff0b1189207e01f28b72ff6a593cc4dae95bd#163ff0b1189207e01f28b72ff6a593cc4dae95bd"
+source = "git+https://github.com/HostMyLauncher/hostmylauncher-tauri?rev=ddb467cb4450325e60f8fd7b77d83a5644baa4bd#ddb467cb4450325e60f8fd7b77d83a5644baa4bd"
 dependencies = [
  "futures-util",
  "hostmylauncher",
