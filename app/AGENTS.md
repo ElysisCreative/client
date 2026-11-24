@@ -30,7 +30,7 @@ app/
 
 - Stores con patrón singleton: flag módulo-level `initialized` + `init()` idempotente que suscribe events de Tauri. Llamar `init()` desde la ruta raíz que lo usa.
 - `listRemote` / `getRemoteInstance` / `resolveCode` (en `instanceStore`) cachean instancias remotas en un `Map` módulo-level y las filtran por `PROVIDERS` — cualquier fuente nueva de instancias debe pasar ese filtro. Hablan con la API vía `hml` (`app/utils/hostmylauncher.ts`), nunca con `fetch`.
-- Instalar = `create_instance` → operación `sync` del bridge (`runOperation`) → `install_minecraft`. El progreso de archivos de instancia llega como snapshots de operación (`DLProgress` usa el conteo `install`, no los bytes: las descargas son paralelas).
+- Instalar = `create_instance` → operación `sync` del bridge (`runOperation`) → `install_minecraft`. El progreso de archivos de instancia llega como snapshots de operación (`DLProgress` usa los bytes descargados de toda la operación sobre el total, con velocidad; si el total se desconoce, el conteo `install`).
 - Optimismo controlado: `pendingLaunch`/`pendingStop`/`pending` arrays para estados de transición; revertir estado en `catch`.
 - `Map`/`Set` en estado zustand: clonar con `new Map(get().x)` antes de mutar (ver `installed`).
 - HeroUI v3: componentes compound (dot-notation `Card.Header`, etc.), no props aplanadas. Importar Tailwind antes que HeroUI styles (ver `app.css`).
