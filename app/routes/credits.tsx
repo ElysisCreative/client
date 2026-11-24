@@ -1,3 +1,5 @@
+import { Link } from "@heroui/react";
+
 export default function Credits() {
   return (
     <main className="flex-1 h-full min-h-0 overflow-y-auto flex justify-center">
@@ -11,12 +13,24 @@ export default function Credits() {
               eventos Elysis Creative.
             </p>
             <p>
-              El código fuente y su desarrollo pertenecen a Elysis Creative y a
-              Fitzxel, y cualquiera de estos dos puede tomar acciones ante un
-              aparente uso indebido, acceso a la fuente del código o a servicios
-              internos nuestros usados por el launcher. La copia exacta del
-              estilo y diseño visual también se considera una infracción a la
-              marca visual del launcher y del estudio.
+              Es software libre, desarrollado por Elysis Creative y Fitzxel, y
+              se distribuye sin garantía bajo la licencia GPL-3.0: podés ver,
+              modificar y redistribuir el código respetando sus términos. El
+              código está en{" "}
+              <Link
+                href="https://github.com/ElysisCreative/client"
+                className="text-sm"
+              >
+                GitHub
+                <Link.Icon />
+              </Link>
+              .
+            </p>
+            <p>
+              La licencia no incluye los nombres y logos de Elysis Creative y
+              Elysis Client, ni a CrysBot, la mascota del launcher: no se pueden
+              reutilizar sin permiso. Tampoco autoriza el uso indebido de los
+              servicios internos que usa el launcher.
             </p>
             <p>No estamos asociados a Mojang AB de ninguna manera.</p>
             <p>
