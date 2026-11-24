@@ -16,7 +16,7 @@
   "dependencies": {
     "@heroui/react": "^3.2.6",
     "@heroui/styles": "^3.2.6",
-    "@hostmylauncher/tauri": "github:HostMyLauncher/hostmylauncher-tauri#ddb467cb4450325e60f8fd7b77d83a5644baa4bd&path:/packages/tauri",
+    "@hostmylauncher/tauri": "github:HostMyLauncher/hostmylauncher-tauri#4224c1f5df32efb00d998cd8e85abd7a85f8fe1a&path:/packages/tauri",
     "@react-router/fs-routes": "^8.2.0",
     "@react-router/node": "^8.1.0",
     "@tanstack/react-virtual": "^3.14.13",

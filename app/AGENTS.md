@@ -29,7 +29,8 @@ app/
 ## CONVENTIONS
 
 - Stores con patrón singleton: flag módulo-level `initialized` + `init()` idempotente que suscribe events de Tauri. Llamar `init()` desde la ruta raíz que lo usa.
-- `listRemote` / `getRemoteInstance` / `resolveCode` (en `instanceStore`) cachean instancias remotas en un `Map` módulo-level y las filtran por `PROVIDERS` — cualquier fuente nueva de instancias debe pasar ese filtro. Hablan con la API vía `hml` (`app/utils/hostmylauncher.ts`), nunca con `fetch`.
+- El catálogo del proveedor seleccionado es en vivo: `reload` llama a `hml.watchCatalog` (un websocket por vez; cambiar de proveedor cierra el anterior) y `init` aplica los `CatalogSnapshot` del proveedor actual. Las instancias agregadas por código (`addRemote`) no están en el catálogo público y se conservan aparte hasta cambiar de proveedor.
+- `watchRemote` / `getRemoteInstance` / `resolveCode` (en `instanceStore`) cachean instancias remotas en un `Map` módulo-level y las filtran por `PROVIDERS` — cualquier fuente nueva de instancias debe pasar ese filtro. Hablan con la API vía `hml` (`app/utils/hostmylauncher.ts`), nunca con `fetch`.
 - Instalar = `create_instance` → operación `sync` del bridge (`runOperation`) → `install_minecraft`. El progreso de archivos de instancia llega como snapshots de operación (`DLProgress` usa los bytes descargados de toda la operación sobre el total, con velocidad; si el total se desconoce, el conteo `install`).
 - Optimismo controlado: `pendingLaunch`/`pendingStop`/`pending` arrays para estados de transición; revertir estado en `catch`.
 - `Map`/`Set` en estado zustand: clonar con `new Map(get().x)` antes de mutar (ver `installed`).
