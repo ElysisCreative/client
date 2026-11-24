@@ -113,23 +113,32 @@ if (p === "win32") {
   }
   console.log(`✅ ${path.basename(rpmPath)}`);
 } else if (p === "darwin") {
-  const universalDir = "target/universal-apple-darwin/release/bundle/dmg";
-  const regularDir = "target/release/bundle/dmg";
-  const dmgDir = fs.existsSync(universalDir) ? universalDir : regularDir;
+  const universalDir = "target/universal-apple-darwin/release/bundle";
+  const regularDir = "target/release/bundle";
+  const bundleDir = fs.existsSync(universalDir) ? universalDir : regularDir;
 
-  const dmgPath = findFirst(dmgDir, ".dmg");
-  if (!dmgPath) {
-    console.error(`❌ DMG no encontrado en ${dmgDir}`);
+  // El updater instala desde el .app.tar.gz (no sabe abrir un DMG); el DMG es
+  // solo para descargas manuales.
+  const archivePath = findFirst(path.join(bundleDir, "macos"), ".app.tar.gz");
+  if (!archivePath) {
+    console.error(`❌ .app.tar.gz no encontrado en ${bundleDir}/macos (¿falta "app" en bundle.targets?)`);
     process.exit(1);
   }
 
-  console.log("🔐 Firmando DMG...");
-  const signature = sign(dmgPath);
-  const dmgName = path.basename(dmgPath);
-  const url = buildUrl(dmgName);
+  console.log("🔐 Firmando .app.tar.gz...");
+  const signature = sign(archivePath);
+  const archiveName = path.basename(archivePath);
+  const url = buildUrl(archiveName);
   platforms["darwin-x86_64"] = { url, signature };
   platforms["darwin-aarch64"] = { url, signature };
-  console.log(`✅ ${dmgName}`);
+  console.log(`✅ ${archiveName}`);
+
+  const dmgPath = findFirst(path.join(bundleDir, "dmg"), ".dmg");
+  if (!dmgPath) {
+    console.error(`❌ DMG no encontrado en ${bundleDir}/dmg`);
+    process.exit(1);
+  }
+  console.log(`✅ ${path.basename(dmgPath)}`);
 } else {
   console.error(`❌ Plataforma no soportada: ${p}`);
   process.exit(1);
