@@ -9,6 +9,7 @@ import {
   type ProviderId,
 } from "~/data/providers.data";
 import { requestInstanceCode } from "~/utils/instanceCodeRequest";
+import type { InstanceDto } from "@hostmylauncher/tauri";
 import {
   bridgeErrorMessage,
   hml,
@@ -66,6 +67,9 @@ let initialized = false;
 let loginToastId: string | null = null;
 // Only the latest reload may publish its results.
 let reloadGeneration = 0;
+// Instances shown through an access code. The live catalog only lists public
+// instances, so these are kept across its updates until the provider changes.
+const byCode = new Map<string, Instance>();
 
 export const useInstanceStore = create<InstanceStore>((set, get) => ({
   provider: getSavedProvider(),
@@ -77,6 +81,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   pendingStop: [],
 
   addRemote: (instance) => {
+    byCode.set(instance.id, instance);
     const remote = get().remote;
     if (!remote.some((i) => i.id === instance.id))
       set({ remote: [...remote, instance] });
@@ -369,6 +374,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     const generation = ++reloadGeneration;
     const providerId = launcherId || get().provider;
     const providerChanged = launcherId && launcherId !== get().provider;
+    if (providerChanged) byCode.clear();
     set({
       provider: providerId,
       remote: providerChanged ? [] : get().remote,
@@ -378,11 +384,11 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
 
     const [listInstalled, remote] = await Promise.all([
       invoke<InstalledInstance[]>("list_instances"),
-      listRemote(providerId),
+      watchRemote(providerId),
     ]);
     if (generation !== reloadGeneration) return;
     const installed = new Map(listInstalled.map((i) => [i.id, i]));
-    set({ installed, remote, loading: false });
+    set({ installed, remote: withCodeResolved(remote), loading: false });
   },
   init: () => {
     if (initialized) {
@@ -417,6 +423,18 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       });
     });
 
+    // Live catalog of the selected provider (started by `reload`). A snapshot
+    // of the previous provider can still arrive right after switching.
+    hml.subscribeCatalog(
+      (snapshot) => {
+        if (snapshot.launcherId !== get().provider) return;
+        set({
+          remote: withCodeResolved(toRemote(snapshot.instances, snapshot.launcherId)),
+        });
+      },
+      (err) => console.error("catalog subscription failed", err),
+    );
+
     listen("close-blocked", () => {
       toast("Hay una instalación en curso", {
         description: "Esperá a que termine para cerrar el launcher.",
@@ -444,13 +462,26 @@ function remember(instance: Instance): Instance | null {
   return instance;
 }
 
-/** Public catalog of one provider. Empty on failure (logged). */
-export async function listRemote(launcherId: ProviderId): Promise<Instance[]> {
+function toRemote(list: InstanceDto[], launcherId: string): Instance[] {
+  return list
+    .map((dto) => remember(toInstance(dto, launcherId)))
+    .filter((i): i is Instance => i !== null);
+}
+
+/** Public catalog plus the instances added through an access code. */
+function withCodeResolved(list: Instance[]): Instance[] {
+  const ids = new Set(list.map((i) => i.id));
+  return [...list, ...[...byCode.values()].filter((i) => !ids.has(i.id))];
+}
+
+/**
+ * Public catalog of one provider, kept live from now on: later changes arrive
+ * through `subscribeCatalog` (see `init`). Watching another provider closes the
+ * previous connection. Empty on failure (logged), and then nothing is watched.
+ */
+async function watchRemote(launcherId: ProviderId): Promise<Instance[]> {
   try {
-    const list = await hml.listInstances({ launcherId, limit: null, offset: null });
-    return list
-      .map((dto) => remember(toInstance(dto, launcherId)))
-      .filter((i): i is Instance => i !== null);
+    return toRemote(await hml.watchCatalog({ launcherId }), launcherId);
   } catch (e) {
     console.error(`Error al obtener instancias de ${launcherId}`, e);
     return [];
