@@ -20,10 +20,11 @@ src-tauri/
 | Task | Location | Notes |
 | ---- | -------- | ----- |
 | Comando nuevo | `commands/<dominio>.rs` con `#[tauri::command]` + agregar a `generate_handler!` en `main.rs` | Olvidar el registro = comando invisible desde el frontend |
-| Ciclo de vida instancia | `commands/instance.rs` (1525 líneas) + `state/instance_manager.rs` | Instancias persisten en `<instances_dir>/instances.json` |
+| Ciclo de vida instancia | `commands/instance.rs` + `state/instance_manager.rs` | Instancias persisten en `<instances_dir>/instances.json`; nuevas en `instances/<launcher>/<id>` |
 | Lanzar Minecraft | `commands/instance.rs::launch_instance` | Usa `minecraft-java-rs-core` |
 | OAuth Microsoft / Elysis | `commands/auth.rs`, `commands/elysis_auth.rs` | Deep link `elysisclient://` + keyring para bearer |
-| Manifests / overrides.zip | `commands/instance.rs` | MD5/SHA1 para sync de archivos de instancia |
+| Archivos de instancia (sync/verify/repair, overrides.zip) | `hostmylauncher-tauri` (plugin) + `state/mod.rs` | El bridge pregunta la carpeta a `AppState::locator`; manifiesto `.hostmylauncher-manifest.json` |
+| Exclusión instancia ↔ operaciones | `AppState::reserve` / `is_installing` | Lanzar, instalar Minecraft, mods y desinstalar reservan la instancia y consultan `Bridge::is_busy` |
 
 ## CONVENTIONS
 

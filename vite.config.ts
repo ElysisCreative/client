@@ -10,6 +10,7 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       "@heroui/react",
+      "@hostmylauncher/tauri",
       "@tanstack/react-virtual",
       "@tauri-apps/api/app",
       "@tauri-apps/api/core",
