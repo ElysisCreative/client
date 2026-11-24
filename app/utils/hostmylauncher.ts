@@ -1,0 +1,140 @@
+import {
+  createClient,
+  type BridgeError,
+  type InstanceDto,
+  type OperationKind,
+  type OperationSnapshot,
+} from "@hostmylauncher/tauri";
+import { PROVIDERS_LIST, type ProviderId } from "~/data/providers.data";
+
+/** HostMyLauncher API and provider-file operations, through the Rust bridge. */
+export const hml = createClient();
+
+export const PROVIDER_IDS: ProviderId[] = PROVIDERS_LIST.map((p) => p.id);
+
+/** Bridge DTO → the `Instance` shape the UI uses. */
+export function toInstance(dto: InstanceDto, launcherId?: string): Instance {
+  return {
+    id: dto.id,
+    provider: dto.launcherId ?? launcherId ?? "",
+    slug: dto.slug ?? dto.id,
+    title: dto.title ?? dto.slug ?? dto.id,
+    minecraft_version: dto.minecraftVersion ?? "",
+    server: dto.server ?? "",
+    loader: {
+      type: (dto.loader?.kind ?? "") as LoaderType,
+      build: (dto.loader?.build ?? "latest") as LoaderBuild,
+      enable: dto.loader?.enabled ?? false,
+    },
+    locked: dto.locked,
+    users: { noPremium: dto.noPremium },
+    java_version: dto.javaVersion == null ? null : String(dto.javaVersion),
+    sugested_ram: dto.suggestedRam,
+    icon: dto.icon ?? "",
+    landscape: dto.landscape ?? "",
+    poster: dto.poster ?? "",
+    animation: dto.animation ?? "",
+  };
+}
+
+/**
+ * Access codes for hidden/locked instances, per provider instance. Kept in
+ * localStorage so the player does not retype them on every update.
+ */
+export const instanceCodes = {
+  key: (launcherId: string, instanceId: string) =>
+    `instance-code:${launcherId}:${instanceId}`,
+  get(launcherId: string, instanceId: string): string | null {
+    try {
+      return localStorage.getItem(this.key(launcherId, instanceId));
+    } catch {
+      return null;
+    }
+  },
+  set(launcherId: string, instanceId: string, code: string) {
+    try {
+      localStorage.setItem(this.key(launcherId, instanceId), code);
+    } catch {
+      // Without storage the code is simply asked again next time.
+    }
+  },
+  delete(launcherId: string, instanceId: string) {
+    try {
+      localStorage.removeItem(this.key(launcherId, instanceId));
+    } catch {
+      // Nothing stored.
+    }
+  },
+};
+
+export function isBridgeError(error: unknown): error is BridgeError {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as BridgeError).code === "string"
+  );
+}
+
+/** Spanish message for a bridge error, ready for a toast. */
+export function bridgeErrorMessage(error: unknown): string {
+  if (!isBridgeError(error)) return "Error inesperado.";
+  switch (error.code) {
+    case "not_found":
+      return "No se encontró la instancia.";
+    case "unauthorized":
+      return "El código de acceso no es válido para esta instancia.";
+    case "network":
+      return "No se pudo conectar. Revisá tu conexión y volvé a intentar.";
+    case "operation_conflict":
+      return "La instancia está en uso. Esperá a que termine y volvé a intentar.";
+    case "filesystem":
+      return "No se pudieron escribir los archivos de la instancia.";
+    case "api":
+      return error.context?.httpStatus === 429
+        ? "Demasiados intentos. Esperá un minuto y volvé a intentar."
+        : "El servidor no pudo responder. Volvé a intentar más tarde.";
+    default:
+      return "Error inesperado durante la operación.";
+  }
+}
+
+/**
+ * Starts a provider-file operation and resolves with its terminal snapshot
+ * (`succeeded` or `failed`). Rejects only if the operation is not accepted or
+ * its state cannot be followed.
+ */
+export async function runOperation(
+  launcherId: string,
+  instanceId: string,
+  kind: OperationKind,
+  code: string | null,
+): Promise<OperationSnapshot> {
+  const accepted = await hml.startOperation({
+    launcherId,
+    instanceId,
+    kind,
+    code,
+  });
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let cleanup: (() => void) | undefined;
+    const finish = (settle: () => void) => {
+      if (done) return;
+      done = true;
+      cleanup?.();
+      settle();
+    };
+    cleanup = hml.watchOperation(
+      accepted.operationId,
+      (snapshot) => {
+        if (snapshot.status === "succeeded" || snapshot.status === "failed") {
+          finish(() => resolve(snapshot));
+        }
+      },
+      (error) => finish(() => reject(error)),
+    );
+    // A terminal snapshot delivered during setup could not clean up yet.
+    if (done) cleanup();
+  });
+}
