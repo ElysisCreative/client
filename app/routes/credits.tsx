@@ -64,15 +64,6 @@ export default function Credits() {
               </dd>
             </div>
             <div>
-              <dt className="font-medium">Prime</dt>
-              <dd className="text-muted mt-0.5">
-                Base original del launcher escrita en Rust que dio origen al
-                proyecto, y código original del administrador de skins,
-                incluyendo el backend de carga, descarga, edición y subida a
-                Mojang.
-              </dd>
-            </div>
-            <div>
               <dt className="font-medium">Suna y Drift</dt>
               <dd className="text-muted mt-0.5">
                 Modelado 3D y texturizado de CrysBot, la mascota del launcher.
