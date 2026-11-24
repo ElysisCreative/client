@@ -3,7 +3,7 @@ name = "elysis_client"
 version = "0.0.4"
 description = ""
 authors = ["Elysis Creative"]
-license = ""
+license = "GPL-3.0-only"
 repository = ""
 edition = "2021"
 rust-version = "1.77.2"
@@ -57,7 +57,7 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # used by the frontend through @hostmylauncher/tauri). Same rs revision as the
 # bridge, so both share one Client type.
 hostmylauncher = { git = "https://github.com/HostMyLauncher/hostmylauncher-rs", rev = "61058fd995e356e9472cdcda9170ca9bde2e30b4" }
-hostmylauncher-tauri = { git = "https://github.com/HostMyLauncher/hostmylauncher-tauri", rev = "4224c1f5df32efb00d998cd8e85abd7a85f8fe1a", features = ["plugin"] }
+hostmylauncher-tauri = { git = "https://github.com/HostMyLauncher/hostmylauncher-tauri", rev = "0028b8974b14a69b889da4636ceef671a83039dc", features = ["plugin"] }
 
 # MCP Bridge — solo en modo dev. No se compila ni shippea en release.
 # Se habilita con `--features dev-mcp` (incluido en `pnpm dev`).
