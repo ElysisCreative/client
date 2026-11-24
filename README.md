@@ -1,37 +1,39 @@
 # Elysis Client
 
-Launcher no oficial de Minecraft para instalar y jugar las instancias y modpacks de Elysis Creative. Está hecho con [Tauri 2](https://tauri.app), React y Rust, y funciona en Windows, macOS y Linux.
+**English** | [Español](README.es.md)
 
-## Desarrollo
+Unofficial Minecraft launcher for installing and playing Elysis Creative's instances and modpacks. Built with [Tauri 2](https://tauri.app), React and Rust, it runs on Windows, macOS and Linux.
 
-Necesitás [pnpm](https://pnpm.io), [Rust](https://rustup.rs) y los [requisitos de Tauri](https://tauri.app/start/prerequisites/) para tu sistema.
+## Development
+
+You need [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```bash
 pnpm install
-pnpm dev          # app completa (frontend + backend)
-pnpm typecheck    # validación del frontend
-pnpm tauri build  # instaladores
+pnpm dev          # full app (frontend + backend)
+pnpm typecheck    # frontend validation
+pnpm tauri build  # installers
 ```
 
-## Licencia
+## License
 
-El código se distribuye bajo la [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`).
+The code is distributed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`).
 
-### Marca y logos
+### Brand and logos
 
-La GPL cubre el código, **no la marca**. Los nombres y logos de **Elysis Creative** y **Elysis Client**, y la mascota **CrysBot** (`public/images/mascot/`), no están incluidos en la licencia: no se pueden reutilizar sin permiso previo de Elysis Creative.
+The GPL covers the code, **not the brand**. The **Elysis Creative** and **Elysis Client** names and logos, and the **CrysBot** mascot (`public/images/mascot/`), are not included in the license: they may not be reused without prior permission from Elysis Creative.
 
-Si distribuís una versión modificada:
+If you distribute a modified version:
 
-- usá otro nombre, otro logo y otro identificador de aplicación, y reemplazá a CrysBot;
-- no la presentes como oficial ni como avalada por Elysis Creative.
+- use a different name, logo and application identifier, and replace CrysBot;
+- do not present it as official or endorsed by Elysis Creative.
 
-Podés mencionar los nombres para indicar de dónde viene el código.
+You may mention the names to say where the code comes from.
 
-CrysBot fue modelado y texturizado por Suna y Drift.
+CrysBot was modeled and textured by Suna and Drift.
 
-### Contenido de terceros
+### Third-party content
 
-Las marcas, texturas y fuentes de terceros pertenecen a sus dueños y conservan sus propias licencias.
+Third-party trademarks, textures and fonts belong to their owners and keep their own licenses.
 
-Elysis Client no es un producto oficial de Minecraft y no está asociado a Mojang ni a Microsoft.
+Elysis Client is not an official Minecraft product and is not associated with Mojang or Microsoft.
