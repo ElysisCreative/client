@@ -99,7 +99,7 @@ jobs:
             update-fragment.json
 
   # ─────────────────────────────────────────────
-  # macOS: DMG universal (x86_64 + aarch64)
+  # macOS: DMG + .app.tar.gz (updater), universal (x86_64 + aarch64)
   # ─────────────────────────────────────────────
   build-macos:
     needs: check-version
@@ -147,9 +147,11 @@ jobs:
           name: macos-artifacts
           path: |
             target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            target/universal-apple-darwin/release/bundle/dmg/*.dmg.sig
+            target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+            target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
             target/release/bundle/dmg/*.dmg
-            target/release/bundle/dmg/*.dmg.sig
+            target/release/bundle/macos/*.app.tar.gz
+            target/release/bundle/macos/*.app.tar.gz.sig
             update-fragment.json
 
   # ─────────────────────────────────────────────
@@ -238,5 +240,6 @@ jobs:
             artifacts/windows-artifacts/**/*.exe
             artifacts/windows-artifacts/**/*.exe.sig
             artifacts/macos-artifacts/**/*.dmg
-            artifacts/macos-artifacts/**/*.dmg.sig
+            artifacts/macos-artifacts/**/*.app.tar.gz
+            artifacts/macos-artifacts/**/*.app.tar.gz.sig
             artifacts/update.json
