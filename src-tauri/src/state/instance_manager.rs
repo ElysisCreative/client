@@ -8,6 +8,10 @@ use std::path::PathBuf;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct InstalledInstance {
   pub id: String,
+  /// HostMyLauncher launcher (provider) the instance belongs to. `None` for
+  /// entries saved before the provider bridge; the next install fills it in.
+  #[serde(default)]
+  pub launcher_id: Option<String>,
   pub slug: String,
   pub title: String,
   pub minecraft_version: String,
@@ -74,6 +78,7 @@ impl InstanceManager {
 
   pub fn create_instance(
     &mut self,
+    launcher_id: String,
     id: String,
     slug: String,
     title: String,
@@ -85,8 +90,13 @@ impl InstanceManager {
     java_version: Option<String>,
     sugested_ram: Option<u32>,
     memory_max: Option<String>,
-  ) -> InstalledInstance {
+  ) -> Result<InstalledInstance, String> {
+    // Both IDs become folder names: refuse anything that could leave instances/.
+    if !safe_folder_name(&launcher_id) || !safe_folder_name(&id) {
+      return Err("Identificador de instancia inválido".into());
+    }
     if let Some(existing) = self.instances.get_mut(&id) {
+      existing.launcher_id = Some(launcher_id);
       existing.minecraft_version = minecraft_version;
       existing.loader_type = loader_type;
       existing.loader_build = loader_build;
@@ -99,15 +109,15 @@ impl InstanceManager {
 
       let updated = existing.clone();
       self.save();
-      return updated;
+      return Ok(updated);
     }
 
-    let instances_path = get_instances_dir();
-    let folder_name = slug.to_string();
-    let path = instances_path.join(&folder_name);
-    fs::create_dir_all(&path).unwrap();
+    // One folder per provider instance: slugs can collide, IDs cannot.
+    let path = get_instances_dir().join(&launcher_id).join(&id);
+    fs::create_dir_all(&path).map_err(|e| format!("No se pudo crear la carpeta: {}", e))?;
 
     let instance = InstalledInstance {
+      launcher_id: Some(launcher_id),
       id,
       slug,
       title,
@@ -129,10 +139,10 @@ impl InstanceManager {
     };
     self.instances.insert(instance.id.clone(), instance.clone());
     self.save();
-    instance
+    Ok(instance)
   }
 
-  pub fn get_instance(&mut self, instance_id: &str) -> Result<InstalledInstance, String> {
+  pub fn get_instance(&self, instance_id: &str) -> Result<InstalledInstance, String> {
     self.instances.get(instance_id).cloned().ok_or_else(|| {
       format!(
         "Instancia '{}' no encontrada. Disponibles: [{}]",
@@ -177,4 +187,14 @@ impl InstanceManager {
       self.save();
     }
   }
+}
+
+/// ASCII letters, digits, `-`, `_` and `.`, excluding `.` and `..`.
+fn safe_folder_name(value: &str) -> bool {
+  !value.is_empty()
+    && value != "."
+    && value != ".."
+    && value
+      .chars()
+      .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }

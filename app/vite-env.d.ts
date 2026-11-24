@@ -84,13 +84,12 @@ interface ElysisSession {
 type LoaderType = "fabric" | "forge" | "neoforge" | "quilt" | "legacyfabric";
 type LoaderBuild = "latest" | (string & {});
 
+/** Remote instance as the UI uses it; built from the bridge's InstanceDto. */
 interface Instance {
   id: string;
-  provider: string;
+  provider: string; // HostMyLauncher launcher ID
   slug: string;
   title: string;
-  description: string;
-  version: number;
   minecraft_version: string;
   server: string;
   loader: {
@@ -98,11 +97,8 @@ interface Instance {
     build: LoaderBuild;
     enable: boolean;
   };
-  hide: boolean;
   locked: boolean;
-  code: string;
   users: {
-    whitelist: string[];
     noPremium: boolean;
   };
   java_version?: string | null;
@@ -111,11 +107,11 @@ interface Instance {
   landscape: string;
   poster: string;
   animation: string;
-  files?: RemoteFile[];
 }
 
 interface InstalledInstance {
   id: string;
+  launcher_id?: string | null; // null for installs made before the bridge
   slug: string;
   title: string;
   minecraft_version: string;

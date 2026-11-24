@@ -29,6 +29,9 @@ fn main() {
   #[cfg(target_os = "linux")]
   linux_appimage::ensure_system_wayland_preload();
 
+  let app_state = state::AppState::new();
+  let bridge = hostmylauncher_bridge(&app_state);
+
   let mut builder = tauri::Builder::default();
 
   // MCP Bridge — solo en dev (debug_assertions + feature dev-mcp). No existe
@@ -82,12 +85,20 @@ fn main() {
         .build(),
     )
     .plugin(tauri_plugin_shell::init())
+    .plugin(hostmylauncher_tauri::plugin::init(bridge))
     .on_window_event(|window, event| {
       if window.label() != "main" {
         return;
       }
       if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         let app_state = window.app_handle().state::<state::AppState>();
+        let bridge = window.app_handle().state::<hostmylauncher_tauri::Bridge>();
+        // Closing mid-install would leave the instance half written.
+        if app_state.is_installing(&bridge) {
+          api.prevent_close();
+          window.emit("close-blocked", ()).ok();
+          return;
+        }
         let has_running = !app_state.running.lock().unwrap().is_empty();
         if has_running {
           api.prevent_close();
@@ -131,7 +142,7 @@ fn main() {
 
       Ok(())
     })
-    .manage(state::AppState::new())
+    .manage(app_state)
     .invoke_handler(tauri::generate_handler![
       create_instance,
       list_instances,
@@ -140,12 +151,8 @@ fn main() {
       launch_instance,
       stop_instance,
       get_running_instances,
-      install_instance_files,
-      install_instance_full,
       install_minecraft,
       uninstall_instance,
-      get_instances,
-      get_instance,
       download_mod,
       get_installed_mods,
       toggle_mod,
@@ -174,10 +181,31 @@ fn main() {
       update_skin,
       delete_skin,
       open_instance_folder,
-      rebuild_instance_manifests,
       #[cfg(feature = "dev-screenshot")]
       commands::dev::dev_screenshot,
     ])
     .run(tauri::generate_context!())
     .expect("error while running tauri");
+}
+
+/// HostMyLauncher providers this launcher shows. Keep in sync with
+/// `app/data/providers.data.ts`.
+const PROVIDERS: [&str; 2] = ["crysis-launcher", "ban-game-launcher"];
+
+/// Provider API + file operations for the frontend (`@hostmylauncher/tauri`).
+/// The bridge keeps no list of installations: it asks `AppState::locator`.
+fn hostmylauncher_bridge(app_state: &state::AppState) -> hostmylauncher_tauri::Bridge {
+  // Same "Conexión" setting the Minecraft download uses; read once at startup.
+  let concurrency = get_config()
+    .get("app")
+    .and_then(|app| app.get("download_concurrency"))
+    .and_then(|value| value.as_u64())
+    .map_or(64, |value| value.clamp(1, 64) as usize); // config.rs default
+  hostmylauncher_tauri::Bridge::new(
+    hostmylauncher::Client::new().with_download_concurrency(concurrency),
+    PROVIDERS.iter().map(|id| id.to_string()).collect(),
+    app_state.locator(),
+    std::sync::Arc::new(|_| {}),
+  )
+  .expect("static provider IDs are valid")
 }

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import type { OperationSnapshot } from "@hostmylauncher/tauri";
 import { useInstanceStore } from "~/stores/instanceStore";
+import { hml } from "~/utils/hostmylauncher";
 import {
   ProgressBar as ProgressBarUI,
   Button,
@@ -18,6 +20,36 @@ interface Progress {
   indeterminate: boolean;
 }
 type ProgressMap = Map<string, Progress>;
+
+/** Prepared entries out of the total: the overall indicator of a sync/repair. */
+type Counts = { current: number; total: number };
+
+/**
+ * Bridge snapshot → panel row. Parallel downloads interleave per-file byte
+ * events, so the bar follows the `install` entry counts instead.
+ */
+function operationProgress(
+  snapshot: OperationSnapshot,
+  counts: Counts | undefined,
+): Omit<Progress, "content"> {
+  const stage = snapshot.progress?.stage;
+  const value = counts?.total
+    ? Math.floor((counts.current / counts.total) * 100)
+    : 0;
+  if (snapshot.kind === "verify" || stage === "verify") {
+    return { label: "Verificando Instancia", value: 0, indeterminate: true };
+  }
+  if (!stage || stage === "fetching_files") {
+    return { label: "Preparando Instancia", value: 0, indeterminate: true };
+  }
+  const label =
+    stage === "extract"
+      ? "Extrayendo Instancia"
+      : snapshot.kind === "repair"
+        ? "Reparando Instancia"
+        : "Descargando Instancia";
+  return { label, value, indeterminate: !counts };
+}
 
 function formatSpeed(bps: number): string {
   if (bps >= 1_048_576) return `${(bps / 1_048_576).toFixed(1)} MB/s`;
@@ -62,6 +94,9 @@ export default function DLProgress() {
   );
   const [minecraftProgress, setMinecraftProgress] = useState<Progress>();
   const [downloadSpeed, setDownloadSpeed] = useState<number>();
+  // Titles are read when events arrive, without resubscribing on each change.
+  const installedRef = useRef(installedInstances);
+  installedRef.current = installedInstances;
 
   const total = useMemo(() => {
     const all = [...instanceProgress.values()];
@@ -88,35 +123,40 @@ export default function DLProgress() {
     });
   };
 
+  // Provider-file operations (sync/verify/repair) from the bridge.
+  useEffect(() => {
+    const sequences = new Map<string, number>();
+    const counts = new Map<string, Counts>();
+    return hml.subscribeOperations(
+      (snapshot) => {
+        const { operationId, instanceId, sequence, status, progress } = snapshot;
+        // Events are best-effort and may repeat or arrive late.
+        if (sequence <= (sequences.get(operationId) ?? -1)) return;
+        sequences.set(operationId, sequence);
+        if (status === "succeeded" || status === "failed") {
+          counts.delete(operationId);
+          removeInstanceProgress(instanceId);
+          return;
+        }
+        if (progress?.stage === "install" && progress.total) {
+          counts.set(operationId, {
+            current: progress.current ?? 0,
+            total: progress.total,
+          });
+        }
+        addInstanceProgress(instanceId, {
+          ...operationProgress(snapshot, counts.get(operationId)),
+          content: installedRef.current.get(instanceId)?.title,
+        });
+      },
+      (error) => console.error("operation subscription failed", error),
+    );
+  }, []);
+
   useEffect(() => {
     let unlisten: (() => void)[] = [];
     (async () => {
       unlisten = [
-        await listen<ProgressPayload>("instance-progress", (event) => {
-          const {
-            values: [current, total],
-            method,
-            indeterminate,
-            data,
-          } = event.payload;
-          const percent = Math.floor((current / total) * 100);
-          if (data?.instanceId) {
-            addInstanceProgress(data.instanceId, {
-              label:
-                method === "download"
-                  ? "Descargando Instancia"
-                  : method === "check"
-                    ? "Verificando Instancia"
-                    : "Extrayendo Instancia",
-              content: installedInstances.get(data.instanceId)?.title,
-              value: percent,
-              indeterminate,
-            });
-          }
-        }),
-        await listen<string>("instance-done", (event) => {
-          removeInstanceProgress(event.payload);
-        }),
         await listen<ProgressPayload>("minecraft-progress", (event) => {
           const {
             values: [current, total],
@@ -155,7 +195,7 @@ export default function DLProgress() {
       ];
     })();
     return () => unlisten.forEach((fn) => fn());
-  }, [installedInstances]);
+  }, []);
 
   if (instanceProgress.size === 0 && !minecraftProgress) return null;
 

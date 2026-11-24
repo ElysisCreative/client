@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router";
-import { useInstanceStore, getRemote } from "~/stores/instanceStore";
+import { useInstanceStore, resolveCode } from "~/stores/instanceStore";
 import {
   Button,
   Input,
@@ -13,12 +13,14 @@ import { ArrowRightIcon, PlusCircleIcon } from "lucide-react";
 import { useState } from "react";
 import { useEffect } from "react";
 import { resolveInstanceCode } from "~/utils/instanceCodeRequest";
+import { bridgeErrorMessage } from "~/utils/hostmylauncher";
 
 export default function GetByCode() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [isLaunchRequest, setIsLaunchRequest] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     const openForLaunch = () => {
@@ -39,25 +41,40 @@ export default function GetByCode() {
     };
   }, []);
 
-  const handleCode = async (value: string) => {
-    if (!value) return;
-    setCode("");
+  /** Returns whether the modal can close (the code was accepted or handed over). */
+  const handleCode = async (value: string): Promise<boolean> => {
+    if (!value || checking) return false;
 
     if (isLaunchRequest) {
+      setCode("");
       resolveInstanceCode(value);
       setIsLaunchRequest(false);
-      return;
+      return true;
     }
 
-    const instance = (await getRemote({ code: value }))[0];
-    if (!instance) {
-      toast.danger("Código incorrecto", {
-        description: "El código no coincidio con ninguna instancia existente",
+    setChecking(true);
+    try {
+      // resolveCode also saves the code for this instance's installs.
+      const instance = await resolveCode(value);
+      if (!instance) {
+        toast.danger("Código incorrecto", {
+          description: "El código no coincidio con ninguna instancia existente",
+        });
+        return false;
+      }
+      setCode("");
+      useInstanceStore.getState().addRemote(instance);
+      navigate(`instance/${instance.id}`);
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast.danger("No se pudo comprobar el código", {
+        description: bridgeErrorMessage(err),
       });
-      return;
+      return false;
+    } finally {
+      setChecking(false);
     }
-    sessionStorage.setItem(instance.id, value);
-    navigate(`instance/${instance.id}`);
   };
 
   return (
@@ -107,14 +124,22 @@ export default function GetByCode() {
                         onChange={(e) => setCode(e.currentTarget.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
-                            handleCode(code);
-                            renderProps.close();
+                            void handleCode(code).then(
+                              (ok) => ok && renderProps.close(),
+                            );
                           }
                         }}
                         className="tracking-widest"
                       />
                     </TextField>
-                    <Button slot="close" onPress={() => handleCode(code)}>
+                    <Button
+                      isPending={checking}
+                      onPress={() =>
+                        void handleCode(code).then(
+                          (ok) => ok && renderProps.close(),
+                        )
+                      }
+                    >
                       Listo
                       <ArrowRightIcon />
                     </Button>
