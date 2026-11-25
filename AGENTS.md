@@ -38,7 +38,7 @@ Elysis Client — launcher de Minecraft como app de escritorio Tauri 2. Frontend
 ## CODE MAP
 
 Proyecto <100 archivos de código: ver STRUCTURE + WHERE TO LOOK. Hotspots por tamaño:
-`src-tauri/src/commands/instance.rs` (~740), `app/routes/instance.tsx` (941), `src-tauri/src/commands/auth.rs` (652), `app/utils/SkinViewerGLTF.ts` (562), `app/routes/home.tsx` (597).
+`src-tauri/src/commands/instance.rs` (~740), `app/routes/instance.tsx` (~870), `src-tauri/src/commands/auth.rs` (652), `app/utils/SkinViewerGLTF.ts` (562), `app/routes/home.tsx` (~375).
 
 ## CONVENTIONS
 

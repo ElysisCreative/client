@@ -1,207 +1,223 @@
-import { useEffect } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { useInstanceStore } from "~/stores/instanceStore";
 import {
-  AlertDialog,
-  Avatar,
   Button,
-  Card,
+  cn,
   Dropdown,
+  Input,
   Label,
-  Tooltip,
+  TextField,
+  toast,
   useOverlayState,
 } from "@heroui/react";
-import { EllipsisVerticalIcon } from "lucide-react";
+import { EllipsisVerticalIcon, KeyRoundIcon, SearchIcon } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import { useInstanceStore } from "~/stores/instanceStore";
+import { EmptyState, PageHeader, WindowMark } from "~/components/brand";
+import ConfirmDialog from "~/components/ConfirmDialog";
+import InstanceAction from "~/components/InstanceAction";
+import InstanceMedia from "~/components/InstanceMedia";
+import {
+  formatLastPlayed,
+  loaderLabel,
+  STATUS_LABELS,
+  useActivity,
+  useInstanceStatus,
+} from "~/utils/instanceStatus";
 
-const formatedLoaderType = {
-  fabric: "Fabric",
-  forge: "Forge",
-  neoforge: "NeoForge",
-  quilt: "Quilt",
-  legacyfabric: "Legacy Fabric",
-};
-
-function formatLastPlayed(value?: string | null): string {
-  if (!value) return "Nunca jugado";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Nunca jugado";
-  return `Jugado el ${date.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })}`;
-}
+const SEARCH_FROM = 6;
 
 function InstanceRow({ instance }: { instance: InstalledInstance }) {
   const navigate = useNavigate();
-  const deleteDialogState = useOverlayState();
+  const deleteDialog = useOverlayState();
+  const status = useInstanceStatus(instance.id);
+  const activity = useActivity(instance.id);
+  // La portada del catálogo es más nueva que la guardada al instalar.
+  const landscape = useInstanceStore(
+    (s) => s.remote.find((i) => i.id === instance.id)?.landscape,
+  );
+  const idle = status === "installed";
 
-  const handleRemove = () => {
-    useInstanceStore.getState().remove(instance.id);
-    deleteDialogState.close();
-  };
+  const openFolder = () =>
+    invoke("open_instance_folder", { id: instance.id }).catch((err) => {
+      console.error(err);
+      toast.danger("No se pudo abrir la carpeta");
+    });
 
   return (
-    <div className="pr-3 flex items-center rounded-3xl bg-surface-secondary hover:bg-surface-hover">
-      <Button
-        variant="ghost"
-        className="flex-1 min-w-0 h-auto p-3 justify-start gap-3 bg-transparent!"
-        // onPress={() => navigate(`/instance/${instance.id}/options`)}
+    <div className="corte group flex items-center gap-3 bg-surface pr-5 transition-colors hover:bg-surface-secondary">
+      <button
+        type="button"
+        onClick={() => navigate(`/instance/${instance.id}`)}
+        className="focus-inset flex min-w-0 flex-1 cursor-pointer items-center gap-5 text-left"
       >
-        <Avatar size="lg">
-          <Avatar.Image src={instance.icon} />
-          <Avatar.Fallback>{instance.title.slice(0, 2)}</Avatar.Fallback>
-        </Avatar>
-        <div className="flex flex-col items-start min-w-0">
-          <p className="text-sm 2xl:text-base font-semibold tracking-wide truncate max-w-full">
+        <span className="block h-20 w-36 shrink-0 overflow-hidden max-[60rem]:w-24">
+          <InstanceMedia
+            src={landscape || instance.landscape || instance.icon}
+            className="size-full full-motion:transition-[scale] full-motion:duration-300 full-motion:ease-brand full-motion:group-hover:scale-105"
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-brand text-lg leading-tight">
             {instance.title}
-          </p>
-          <p className="text-xs text-muted tracking-wide">
-            {formatedLoaderType[instance.loader_type]} ·{" "}
-            {instance.minecraft_version}
-          </p>
-          <p className="text-xs text-muted">
-            {formatLastPlayed(instance.last_played)}
-          </p>
-        </div>
-      </Button>
+          </span>
+          <span className="mt-1 block truncate text-sm text-muted">
+            {loaderLabel(instance.loader_type)} {instance.minecraft_version}
+          </span>
+        </span>
+        <span className="flex w-52 shrink-0 items-center gap-2 text-sm text-muted max-[60rem]:hidden">
+          {idle ? (
+            formatLastPlayed(instance.last_played)
+          ) : (
+            <>
+              <WindowMark
+                className={cn(
+                  "w-1.5 shrink-0",
+                  status === "running" ? "text-success" : "text-accent-bright",
+                )}
+              />
+              <span className="truncate text-foreground">
+                {activity?.label ?? STATUS_LABELS[status]}
+              </span>
+            </>
+          )}
+        </span>
+      </button>
 
+      <InstanceAction id={instance.id} title={instance.title} quiet />
       <Dropdown>
         <Button
           variant="ghost"
-          size="lg"
           isIconOnly
-          aria-label={`Opciones de ${instance.title}`}
+          aria-label={`Más acciones para ${instance.title}`}
         >
-          <EllipsisVerticalIcon className="size-5" />
+          <EllipsisVerticalIcon />
         </Button>
         <Dropdown.Popover placement="bottom end">
           <Dropdown.Menu>
             <Dropdown.Item
-              id="launch"
+              id="manage"
               onAction={() => navigate(`/instance/${instance.id}`)}
             >
-              <Label>Lanzar</Label>
+              <Label>Administrar</Label>
+            </Dropdown.Item>
+            <Dropdown.Item id="folder" onAction={() => void openFolder()}>
+              <Label>Abrir carpeta</Label>
             </Dropdown.Item>
             <Dropdown.Item
-              id="verify-minecraft"
+              id="verify"
+              isDisabled={!idle}
               onAction={() =>
-                useInstanceStore
+                void useInstanceStore
                   .getState()
-                  .checkAndOnlyInstall("minecraft", instance.id)
+                  .checkAndOnlyInstall("instance", instance.id)
               }
             >
-              <Label>Verificar Minecraft</Label>
-            </Dropdown.Item>
-            <Tooltip delay={0}>
-              <Dropdown.Item
-                id="verify-instance"
-                onAction={() =>
-                  useInstanceStore
-                    .getState()
-                    .checkAndOnlyInstall("instance", instance.id)
-                }
-              >
-                <Label>Verificar archivos de instancia</Label>
-              </Dropdown.Item>
-              <Tooltip.Content
-                placement="left"
-                offset={8}
-                className="min-w-fit text-balance"
-              >
-                <p>Esto puede remplazar archivos de configuración locales</p>
-              </Tooltip.Content>
-            </Tooltip>
-            <Dropdown.Item
-              id="options"
-              isDisabled
-              onAction={() => navigate(`/instance/${instance.id}/options`)}
-            >
-              <Label>Opciones</Label>
+              <Label>Verificar archivos</Label>
             </Dropdown.Item>
             <Dropdown.Item
               id="remove"
               variant="danger"
-              onAction={() => deleteDialogState.open()}
+              onAction={deleteDialog.open}
             >
               <Label>Eliminar</Label>
             </Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
-
-      <AlertDialog.Backdrop
-        isOpen={deleteDialogState.isOpen}
-        onOpenChange={deleteDialogState.setOpen}
+      <ConfirmDialog
+        state={deleteDialog}
+        title={`¿Eliminar ${instance.title}?`}
+        confirm="Eliminar instancia"
+        onConfirm={() => void useInstanceStore.getState().remove(instance.id)}
       >
-        <AlertDialog.Container>
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              <AlertDialog.Heading>Eliminar instancia</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p className="text-sm text-muted">
-                ¿Seguro que quieres eliminar{" "}
-                <span className="font-semibold text-foreground">
-                  {instance.title}
-                </span>
-                ? Se borrarán sus archivos del disco.
-              </p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="ghost">
-                Cancelar
-              </Button>
-              <Button variant="danger" onPress={handleRemove}>
-                Eliminar
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+        Se borran del disco la instancia y todos sus datos, incluidos los mundos.
+        Esta acción no se puede deshacer.
+      </ConfirmDialog>
     </div>
   );
 }
 
 export default function Biblioteca() {
-  const installed = useInstanceStore((state) => state.installed);
-  const loading = useInstanceStore((state) => state.loading);
+  const navigate = useNavigate();
+  const installed = useInstanceStore((s) => s.installed);
+  const loading = useInstanceStore((s) => s.loading);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
 
   useEffect(() => {
-    useInstanceStore.getState().reload(useInstanceStore.getState().provider);
+    const { reload, provider } = useInstanceStore.getState();
+    void reload(provider);
   }, []);
 
+  const playedAt = (i: InstalledInstance) =>
+    i.last_played ? new Date(i.last_played).getTime() : 0;
+  const list = [...installed.values()]
+    .filter((i) => i.title.toLocaleLowerCase().includes(deferredQuery))
+    .sort((a, b) => playedAt(b) - playedAt(a));
+
+  const openCode = () => window.dispatchEvent(new Event("open-instance-code"));
+
   return (
-    <main className="flex-1">
-      <div className="p-4 flex justify-between items-center">
-        <h1 className="text-accent text-2xl font-brand font-bold uppercase">
-          Biblioteca
-        </h1>
-        <p className="sr-only">Biblioteca: instancias instaladas</p>
-      </div>
-      <div className="p-4">
-        {loading && installed.size === 0 ? null : installed.size === 0 ? (
-          <Card className="w-max mx-auto pr-8">
-            <Card.Content className="flex-row justify-center items-center">
-              <img
-                src="/images/mascot/crys/zzz.png"
-                className="w-60 h-60 object-contain"
-              />
-              <p className="text-sm text-muted font-semibold">
-                Aún no tienes instancias instaladas
-              </p>
-            </Card.Content>
-          </Card>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {[...installed.values()].map((instance) => (
-              <li key={instance.id}>
-                <InstanceRow instance={instance} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <main className="flex min-w-0 flex-1 flex-col">
+      <PageHeader
+        title="Biblioteca"
+        detail={
+          installed.size > 0
+            ? `${installed.size} ${installed.size === 1 ? "instalada" : "instaladas"}`
+            : undefined
+        }
+      >
+        {installed.size >= SEARCH_FROM ? (
+          <TextField
+            aria-label="Buscar en la biblioteca"
+            value={query}
+            onChange={setQuery}
+            className="relative w-56"
+          >
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted" />
+            <Input placeholder="Buscar" className="w-full pl-9" />
+          </TextField>
+        ) : null}
+        {installed.size > 0 ? (
+          <Button variant="tertiary" onPress={openCode}>
+            <KeyRoundIcon />
+            Ingresar código
+          </Button>
+        ) : null}
+      </PageHeader>
+
+      {installed.size === 0 ? (
+        loading ? null : (
+          <EmptyState
+            title="Todavía no instalaste nada"
+            action={
+              <>
+                <Button onPress={() => navigate("/")}>Ver la cartelera</Button>
+                <Button variant="tertiary" onPress={openCode}>
+                  <KeyRoundIcon />
+                  Ingresar código
+                </Button>
+              </>
+            }
+          >
+            Elegí una instancia de la cartelera. Cuando la instales, la jugás y
+            la administrás desde acá.
+          </EmptyState>
+        )
+      ) : list.length === 0 ? (
+        <p className="p-8 text-center text-sm text-muted">
+          No hay resultados para “{query.trim()}”.
+        </p>
+      ) : (
+        <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
+          {list.map((instance) => (
+            <li key={instance.id}>
+              <InstanceRow instance={instance} />
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

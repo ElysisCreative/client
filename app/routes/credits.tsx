@@ -1,11 +1,18 @@
 import { Link } from "@heroui/react";
+import { PageHeader } from "~/components/brand";
+
+const GROUP =
+  "grid grid-cols-[13rem_minmax(0,65ch)] gap-x-10 gap-y-3 border-t border-separator py-6 max-[60rem]:grid-cols-1";
+const TITLE = "font-brand text-lg leading-tight";
 
 export default function Credits() {
   return (
-    <main className="flex-1 h-full min-h-0 overflow-y-auto flex justify-center">
-      <div className="max-w-xl w-full px-4 py-10 space-y-10 text-sm leading-relaxed">
-        <section className="space-y-3">
-          <h2 className="font-semibold text-base">Aviso legal</h2>
+    <main className="min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-5xl">
+      <PageHeader title="Créditos" />
+      <div className="px-8 pb-10 text-sm leading-relaxed max-[60rem]:px-5">
+        <section className={GROUP}>
+          <h2 className={TITLE}>Aviso legal</h2>
           <div className="space-y-3 text-muted">
             <p>
               Elysis Client es un launcher no oficial de Minecraft para
@@ -49,10 +56,8 @@ export default function Credits() {
           </div>
         </section>
 
-        <hr className="border-muted/40" />
-
-        <section className="space-y-4">
-          <h2 className="font-semibold text-base">Aportes</h2>
+        <section className={GROUP}>
+          <h2 className={TITLE}>Aportes</h2>
           <dl className="space-y-4">
             <div>
               <dt className="font-medium">Fitzxel</dt>
@@ -72,16 +77,15 @@ export default function Credits() {
           </dl>
         </section>
 
-        <hr className="border-muted/40" />
-
-        <section className="space-y-2 pb-4">
-          <h2 className="font-semibold text-base">Créditos técnicos</h2>
-          <p className="text-muted text-xs leading-relaxed">
+        <section className={GROUP}>
+          <h2 className={TITLE}>Créditos técnicos</h2>
+          <p className="text-muted">
             Tauri v2 (MIT) · React 19 (MIT) · React Router v8 (MIT) · HeroUI
             (MIT) · Tailwind CSS v4 (MIT) · Three.js (MIT) · Zustand (MIT) ·
             Lucide React (ISC)
           </p>
         </section>
+      </div>
       </div>
     </main>
   );

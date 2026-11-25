@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAuthStore } from "./authStore";
+import { useActivityStore } from "./activityStore";
 import { toast } from "@heroui/react";
 import {
   PROVIDERS_LIST,
@@ -28,6 +29,10 @@ interface InstanceStore {
   running: string[];
   pendingLaunch: string[];
   pendingStop: string[];
+  /** Being installed or updated (also while a launch checks its files). */
+  installing: string[];
+  /** Being verified or repaired on request. */
+  verifying: string[];
   /** Shows an instance resolved by access code in the remote catalog. */
   addRemote: (instance: Instance) => void;
   launch: (id: string) => Promise<boolean>;
@@ -63,6 +68,22 @@ async function waitFor(done: () => boolean, timeoutMs: number) {
   return true;
 }
 
+/** Runs `task` with the instance listed under `key`, and clears its progress. */
+async function marked<T>(
+  key: "installing" | "verifying",
+  id: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const { getState, setState } = useInstanceStore;
+  setState({ [key]: [...getState()[key], id] });
+  try {
+    return await task();
+  } finally {
+    setState({ [key]: getState()[key].filter((i) => i !== id) });
+    useActivityStore.getState().clear(id);
+  }
+}
+
 let initialized = false;
 let loginToastId: string | null = null;
 // Only the latest reload may publish its results.
@@ -79,6 +100,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   running: [],
   pendingLaunch: [],
   pendingStop: [],
+  installing: [],
+  verifying: [],
 
   addRemote: (instance) => {
     byCode.set(instance.id, instance);
@@ -176,152 +199,154 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return false;
     }
   },
-  install: async (id: string) => {
-    const failed = (description: string) => {
-      toast.danger("No se pudo instalar la instancia", { description });
-      return {};
-    };
-
-    let remote: Instance | null;
-    try {
-      remote = await getRemoteInstance(id, { fresh: true });
-    } catch (err) {
-      console.error(err);
-      return failed(bridgeErrorMessage(err));
-    }
-    if (!remote) return failed("No se encontró la instancia.");
-    const launcherId = remote.provider;
-
-    let code = instanceCodes.get(launcherId, id);
-    if (remote.locked && !code) {
-      code = await requestInstanceCode();
-      if (!code) {
-        toast("Código necesario", {
-          description: `Necesitas el codigo para poder jugar ${remote.title}`,
-        });
+  install: (id: string) =>
+    marked("installing", id, async () => {
+      const failed = (description: string) => {
+        toast.danger("No se pudo instalar la instancia", { description });
         return {};
-      }
-      let match: Instance | null = null;
+      };
+
+      let remote: Instance | null;
       try {
-        match = await resolveCode(code);
+        remote = await getRemoteInstance(id, { fresh: true });
       } catch (err) {
+        console.error(err);
         return failed(bridgeErrorMessage(err));
       }
-      if (match?.id !== id) {
-        toast.danger("Código incorrecto", {
-          description: `Necesitas el codigo para poder jugar ${remote.title}`,
-        });
-        return {};
-      }
-    }
+      if (!remote) return failed("No se encontró la instancia.");
+      const launcherId = remote.provider;
 
-    // create/update the local entry (it owns the folder the bridge writes to)
-    try {
-      const installedData = await invoke<InstalledInstance>("create_instance", {
-        launcherId,
-        id,
-        slug: remote.slug,
-        title: remote.title,
-        minecraftVersion: remote.minecraft_version,
-        loaderType: remote.loader.type || "",
-        loaderBuild: remote.loader.build || "latest",
-        icon: remote.icon,
-        landscape: remote.landscape,
-        javaVersion: remote.java_version,
-        sugestedRam: remote.sugested_ram,
-      });
-      set({
-        installed: new Map(get().installed).set(installedData.id, installedData),
-      });
-    } catch (err) {
-      console.error(err);
-      return failed(
-        errorText(err, "Error inesperado durante el proceso de instalación"),
-      );
-    }
-
-    try {
-      const result = await runOperation(launcherId, id, "sync", code);
-      if (result.status === "failed") {
-        // A wrong or revoked code answers like a missing instance.
-        const badCode =
-          code &&
-          (result.error?.code === "unauthorized" ||
-            result.error?.code === "not_found");
-        if (badCode) {
-          instanceCodes.delete(launcherId, id);
-          return failed("El código de acceso ya no es válido. Ingresalo de nuevo.");
+      let code = instanceCodes.get(launcherId, id);
+      if (remote.locked && !code) {
+        code = await requestInstanceCode();
+        if (!code) {
+          toast("Código necesario", {
+            description: `Necesitas el codigo para poder jugar ${remote.title}`,
+          });
+          return {};
         }
-        return failed(bridgeErrorMessage(result.error));
+        let match: Instance | null = null;
+        try {
+          match = await resolveCode(code);
+        } catch (err) {
+          return failed(bridgeErrorMessage(err));
+        }
+        if (match?.id !== id) {
+          toast.danger("Código incorrecto", {
+            description: `Necesitas el codigo para poder jugar ${remote.title}`,
+          });
+          return {};
+        }
       }
-    } catch (err) {
-      console.error(err);
-      return failed(bridgeErrorMessage(err));
-    }
 
-    try {
-      await invoke("install_minecraft", { instanceId: id, force: false });
-    } catch (err) {
-      console.error(err);
-      return failed(errorText(err, "No se pudo instalar Minecraft."));
-    }
-    return { instance: remote, code };
-  },
-  checkAndOnlyInstall: async (scope, id) => {
-    const instance = get().installed.get(id);
-    if (!instance) {
-      toast("Instancia no instalada", {
-        description:
-          "Solo se puede verificar o reinstalar una instancia ya instalada.",
-      });
-      return false;
-    }
-    const title = instance.title ?? "la instancia";
-    const failed = (description: string) => {
-      toast.danger(`No se pudo verificar ${title}`, { description });
-      return false;
-    };
-
-    if (scope === "minecraft") {
+      // create/update the local entry (it owns the folder the bridge writes to)
       try {
-        await invoke("install_minecraft", { instanceId: id, force: true });
-        toast.success("Archivos de Minecraft verificados", {
-          description: title,
+        const installedData = await invoke<InstalledInstance>("create_instance", {
+          launcherId,
+          id,
+          slug: remote.slug,
+          title: remote.title,
+          minecraftVersion: remote.minecraft_version,
+          loaderType: remote.loader.type || "",
+          loaderBuild: remote.loader.build || "latest",
+          icon: remote.icon,
+          landscape: remote.landscape,
+          javaVersion: remote.java_version,
+          sugestedRam: remote.sugested_ram,
+        });
+        set({
+          installed: new Map(get().installed).set(installedData.id, installedData),
+        });
+      } catch (err) {
+        console.error(err);
+        return failed(
+          errorText(err, "Error inesperado durante el proceso de instalación"),
+        );
+      }
+
+      try {
+        const result = await runOperation(launcherId, id, "sync", code);
+        if (result.status === "failed") {
+          // A wrong or revoked code answers like a missing instance.
+          const badCode =
+            code &&
+            (result.error?.code === "unauthorized" ||
+              result.error?.code === "not_found");
+          if (badCode) {
+            instanceCodes.delete(launcherId, id);
+            return failed("El código de acceso ya no es válido. Ingresalo de nuevo.");
+          }
+          return failed(bridgeErrorMessage(result.error));
+        }
+      } catch (err) {
+        console.error(err);
+        return failed(bridgeErrorMessage(err));
+      }
+
+      try {
+        await invoke("install_minecraft", { instanceId: id, force: false });
+      } catch (err) {
+        console.error(err);
+        return failed(errorText(err, "No se pudo instalar Minecraft."));
+      }
+      return { instance: remote, code };
+    }),
+  checkAndOnlyInstall: (scope, id) =>
+    marked("verifying", id, async () => {
+      const instance = get().installed.get(id);
+      if (!instance) {
+        toast("Instancia no instalada", {
+          description:
+            "Solo se puede verificar o reinstalar una instancia ya instalada.",
+        });
+        return false;
+      }
+      const title = instance.title ?? "la instancia";
+      const failed = (description: string) => {
+        toast.danger(`No se pudo verificar ${title}`, { description });
+        return false;
+      };
+
+      if (scope === "minecraft") {
+        try {
+          await invoke("install_minecraft", { instanceId: id, force: true });
+          toast.success("Archivos de Minecraft verificados", {
+            description: title,
+          });
+          return true;
+        } catch (err) {
+          console.error(err);
+          return failed(errorText(err, "Error durante la verificación de Minecraft."));
+        }
+      }
+
+      const launcherId = instance.launcher_id;
+      if (!launcherId) {
+        return failed("Volvé a instalar la instancia desde el inicio.");
+      }
+      try {
+        // Repair checks every file against the provider and restores what differs.
+        const result = await runOperation(
+          launcherId,
+          id,
+          "repair",
+          instanceCodes.get(launcherId, id),
+        );
+        if (result.status === "failed") return failed(bridgeErrorMessage(result.error));
+        const repaired =
+          result.result?.kind === "repair" ? result.result.repaired : 0;
+        toast.success("Archivos de instancia verificados", {
+          description:
+            repaired > 0
+              ? `${title}: se restauraron ${repaired} archivos.`
+              : title,
         });
         return true;
       } catch (err) {
         console.error(err);
-        return failed(errorText(err, "Error durante la verificación de Minecraft."));
+        return failed(bridgeErrorMessage(err));
       }
-    }
-
-    const launcherId = instance.launcher_id;
-    if (!launcherId) {
-      return failed("Volvé a instalar la instancia desde el inicio.");
-    }
-    try {
-      // Repair checks every file against the provider and restores what differs.
-      const result = await runOperation(
-        launcherId,
-        id,
-        "repair",
-        instanceCodes.get(launcherId, id),
-      );
-      if (result.status === "failed") return failed(bridgeErrorMessage(result.error));
-      const repaired =
-        result.result?.kind === "repair" ? result.result.repaired : 0;
-      toast.success("Archivos de instancia verificados", {
-        description:
-          repaired > 0
-            ? `${title}: se restauraron ${repaired} archivos.`
-            : title,
-      });
-      return true;
-    } catch (err) {
-      console.error(err);
-      return failed(bridgeErrorMessage(err));
-    }
-  },
+    }),
   remove: async (id) => {
     const original = get().installed.get(id);
     if (!original) return;

@@ -1,13 +1,18 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-/* geist-regular - latin */
+/* Animaciones que necesitan GPU; sin ella quedan quietas (utils/motion.ts). */
+@custom-variant full-motion (&:where(:root:not([data-motion="lite"]) *));
+
+/* MARK: Fuentes */
+
+/* Lexend Deca (variable) - latin */
 @font-face {
   font-display: swap;
-  font-family: "Geist";
+  font-family: "Lexend Deca";
   font-style: normal;
-  font-weight: 400;
-  src: url("/fonts/geist-v5-latin-regular.woff2") format("woff2");
+  font-weight: 100 900;
+  src: url("/fonts/lexend-deca-variable-latin.woff2") format("woff2");
 }
 /* geist-mono-regular - latin */
 @font-face {
@@ -24,152 +29,138 @@
   font-style: normal;
   font-display: swap;
 }
-
 @theme {
-  --font-sans: "Geist", sans-serif;
+  --font-sans: "Lexend Deca", system-ui, sans-serif;
   --font-mono: "Geist Mono", monospace;
-  --font-brand: "Bruno Ace SC", monospace, "Courier New", Courier, monospace;
+  --font-brand: "Bruno Ace SC", "Lexend Deca", sans-serif;
 
-  --animate-outline-pulse: outline-pulse 3s 1s infinite alternate linear;
-  @keyframes outline-pulse {
-    0% {
-      scale: 1;
-      opacity: 1;
-    }
-    60% {
-      scale: 1;
-      opacity: 1;
-    }
-    100% {
-      scale: 1.01;
-      opacity: 0.5;
-    }
-  }
+  --ease-brand: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --animate-fade-in-up: fade-in-up 400ms ease-out;
-  @keyframes fade-in-up {
+  /* Cambio de instancia en Inicio: la imagen nueva entra barriendo a 34°. */
+  --animate-sweep: sweep 420ms var(--ease-brand);
+  @keyframes sweep {
     from {
-      opacity: 0;
-      translate: 0 25%;
-      scale: 0.9;
-    }
-  }
-
-  --animate-fade-out-down: fade-out-down 400ms ease-in;
-  @keyframes fade-out-down {
-    from {
-      opacity: 1;
-      translate: 0;
-      scale: 1;
+      clip-path: polygon(0 0, 0 0, -30% 100%, 0 100%);
     }
     to {
-      opacity: 0;
-      translate: 0 25%;
-      scale: 0.9;
+      clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
     }
   }
 
-  --animate-hero-media-in: hero-media-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
-  @keyframes hero-media-in {
+  --animate-bar-in: bar-in 220ms var(--ease-brand);
+  @keyframes bar-in {
     from {
       opacity: 0;
-      transform: scale(1.01);
+      transform: translateY(100%);
+    }
+  }
+
+  --animate-indeterminate: indeterminate 1.2s linear infinite;
+  @keyframes indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(350%);
     }
   }
 }
 
-/* default theme: dark */
+@theme inline {
+  /* Rojo encendido de la marca: para texto e íconos sobre fondo oscuro, donde
+     --accent no llega al contraste. */
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-deep: var(--accent-deep);
+}
+
+/* MARK: Tema (Elysis) */
+
 :root {
   color-scheme: dark;
-  /* Theme Colors (Dark Mode) */
-  --accent: oklch(64.4% 0.2417 27.44);
-  --accent-foreground: oklch(99.11% 0 0);
-  --background: oklch(12% 0.02 27.44);
-  --border: oklch(28% 0.02 27.44);
-  --danger: oklch(59.4% 0.2046 357.46);
-  --danger-foreground: oklch(99.11% 0 0);
-  --default: oklch(27.4% 0.02 27.44);
-  --default-foreground: oklch(99.11% 0 0);
-  --field-background: oklch(21.03% 0.04 27.44);
-  --field-foreground: oklch(99.11% 0.02 27.44);
-  --field-placeholder: oklch(70.5% 0.04 27.44);
-  --focus: oklch(64.4% 0.2417 27.44);
-  --foreground: oklch(99.11% 0.02 27.44);
-  --muted: oklch(70.5% 0.04 27.44);
-  --overlay: oklch(21.03% 0.04 27.44);
-  --overlay-foreground: oklch(99.11% 0.02 27.44);
-  --scrollbar: oklch(70.5% 0.02 27.44);
-  --segment: oklch(39.64% 0.02 27.44);
-  --segment-foreground: oklch(99.11% 0.02 27.44);
-  --separator: oklch(25% 0.02 27.44);
-  --success: oklch(73.29% 0.2012 123.64);
-  --success-foreground: oklch(21.03% 0.0059 123.64);
-  --surface: oklch(21.03% 0.04 27.44);
-  --surface-foreground: oklch(99.11% 0.02 27.44);
-  --surface-secondary: oklch(25.7% 0.03 27.44);
-  --surface-secondary-foreground: oklch(99.11% 0.02 27.44);
-  --surface-tertiary: oklch(27.21% 0.03 27.44);
-  --surface-tertiary-foreground: oklch(99.11% 0.02 27.44);
-  --warning: oklch(82.03% 0.1444 49.17);
-  --warning-foreground: oklch(21.03% 0.0059 49.17);
+  --accent: #d12a28;
+  --accent-foreground: #fff;
+  --accent-bright: #ff4340;
+  --accent-deep: #7a1210;
+  --background: #0b0b0c;
+  --border: #2a2a2d;
+  --danger: #e5383b;
+  --danger-foreground: #fff;
+  --default: #2a2a2d;
+  --default-foreground: #ededed;
+  --field-background: #1c1c1e;
+  --field-foreground: #ededed;
+  --field-placeholder: #a6a6ab;
+  --focus: #ededed;
+  --foreground: #ededed;
+  --muted: #a6a6ab;
+  --overlay: #1c1c1e;
+  --overlay-foreground: #ededed;
+  --scrollbar: #6b6b70;
+  --segment: #38383c;
+  --segment-foreground: #ededed;
+  --separator: #2a2a2d;
+  --success: oklch(76% 0.17 145);
+  --success-foreground: #0b0b0c;
+  --surface: #141415;
+  --surface-foreground: #ededed;
+  --surface-secondary: #1c1c1e;
+  --surface-secondary-foreground: #ededed;
+  --surface-tertiary: #222225;
+  --surface-tertiary-foreground: #ededed;
+  --warning: oklch(82.03% 0.1444 69);
+  --warning-foreground: #0b0b0c;
 
-  /* Border Radius */
-  --radius: 0.5rem;
-  --field-radius: 1rem;
+  /* Sin redondeos: la esquina se corta a 34° */
+  --radius: 0rem;
+  --field-radius: 0rem;
 }
 
+/* Banned Studios: misma forma, en blanco y negro. */
 [data-provider="ban-game-launcher"] {
-  color-scheme: dark;
-  /* Theme Colors (Dark Mode) */
-  --accent: oklch(98.86% 0.0074 312.3);
-  --accent-foreground: oklch(15% 0.0015 312.3);
-  --background: oklch(12% 0.0015 312.3);
-  --border: oklch(28% 0.0015 312.3);
+  --accent: #f4f2f5;
+  --accent-foreground: #0b0b0c;
+  --accent-bright: #f4f2f5;
+  --accent-deep: #3d3d41;
   --danger: oklch(59.4% 0.1973 31.65);
-  --danger-foreground: oklch(99.11% 0 0);
-  --default: oklch(27.4% 0.0015 312.3);
-  --default-foreground: oklch(99.11% 0 0);
-  --field-background: oklch(21.03% 0.003 312.3);
-  --field-border: transparent;
-  --field-foreground: oklch(99.11% 0.0015 312.3);
-  --field-placeholder: oklch(70.5% 0.003 312.3);
-  --focus: oklch(98.86% 0.0074 312.3);
-  --foreground: oklch(99.11% 0.0015 312.3);
-  --muted: oklch(70.5% 0.003 312.3);
-  --overlay: oklch(21.03% 0.003 312.3);
-  --overlay-foreground: oklch(99.11% 0.0015 312.3);
-  --scrollbar: oklch(70.5% 0.0015 312.3);
-  --segment: oklch(39.64% 0.0015 312.3);
-  --segment-foreground: oklch(99.11% 0.0015 312.3);
-  --separator: oklch(25% 0.0015 312.3);
-  --success: oklch(73.29% 0.1941 157.83);
-  --success-foreground: oklch(21.03% 0.0059 157.83);
-  --surface: oklch(21.03% 0.003 312.3);
-  --surface-foreground: oklch(99.11% 0.0015 312.3);
-  --surface-secondary: oklch(25.7% 0.0023 312.3);
-  --surface-secondary-foreground: oklch(99.11% 0.0015 312.3);
-  --surface-tertiary: oklch(27.21% 0.0023 312.3);
-  --surface-tertiary-foreground: oklch(99.11% 0.0015 312.3);
-  --warning: oklch(82.03% 0.1392 83.36);
-  --warning-foreground: oklch(21.03% 0.0059 83.36);
 }
+
+/* MARK: Base */
 
 html,
 body {
-  @apply h-full bg-background text-foreground;
+  @apply h-full bg-background font-sans text-foreground;
 }
 
 * {
   user-select: none;
   -webkit-user-drag: none;
   -webkit-user-select: none;
-  scrollbar-color: var(--scrollbar) var(--background);
+  scrollbar-color: var(--default) transparent;
+  scrollbar-width: thin;
 }
 
-.logs-selectable,
-.logs-selectable * {
+input,
+textarea,
+.selectable,
+.selectable * {
   user-select: text;
   -webkit-user-select: text;
+}
+
+::selection {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+input,
+textarea {
+  caret-color: var(--accent-bright);
+}
+
+/* Íconos con puntas rectas, como el resto de la marca. */
+.lucide {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -182,122 +173,149 @@ body {
   }
 }
 
-*[data-tauri-drag-region] {
-  app-region: drag;
-}
-
-.card--transparent:not(.flex-row) {
-  @apply h-fit p-0 gap-0 bg-background;
-
-  & > .card__header {
-    @apply p-4 bg-surface;
+/* MARK: Piezas de marca — esquina cortada a 34° y franjas */
+@layer components {
+  .corte-placa {
+    clip-path: polygon(0 0, 100% 0, 100% 55%, calc(100% - 11px) 100%, 0 100%);
   }
-  & > .card__content {
-    @apply p-4 border-x border-surface;
+  .corte {
+    --corte-x: 24px;
+    --corte-y: 16px;
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - var(--corte-y)),
+      calc(100% - var(--corte-x)) 100%,
+      0 100%
+    );
   }
-  & > .card__content:last-child:not(:first-child) {
-    @apply border-b rounded-b-[inherit];
+  .franjas {
+    background-image: repeating-linear-gradient(
+      124deg,
+      color-mix(in srgb, var(--accent-deep) 26%, transparent) 0 22px,
+      transparent 22px 64px
+    );
   }
-  & > .card__content:first-child:last-child {
-    @apply border rounded-[inherit];
+  .pixelated {
+    image-rendering: pixelated;
   }
-  & > .card__footer {
-    @apply p-4 pt-0 border border-t-0 border-surface rounded-b-[inherit];
-  }
-}
-.card--transparent.flex-row {
-  @apply h-fit p-0 gap-0 bg-background;
-
-  & > .card__header {
-    @apply p-4 bg-surface;
-  }
-  & > .card__content {
-    @apply p-4 border-y border-surface;
-  }
-  & > .card__content:last-child:not(:first-child) {
-    @apply border-r rounded-r-[inherit];
-  }
-  & > .card__content:first-child:last-child {
-    @apply border rounded-[inherit];
-  }
-  & > .card__footer {
-    @apply p-4 pt-0 border border-l-0 border-surface rounded-r-[inherit];
+  /* Con clip-path, un outline por fuera queda recortado: va por dentro. */
+  .focus-inset {
+    outline: none;
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: -4px;
+    }
   }
 }
 
-.modal__dialog:not(.flex-row) {
-  @apply p-0 bg-background;
+/* MARK: HeroUI con la marca
+   Sin @layer a propósito: tiene que ganarle a los estilos de HeroUI. */
 
-  & > .modal__header {
-    @apply p-6 bg-overlay;
-  }
-  & > .modal__body {
-    @apply m-0 p-6 border-x border-overlay;
-  }
-  & > .modal__body:last-child {
-    @apply border-b rounded-b-[inherit];
-  }
-  & > .modal__footer {
-    @apply mt-0 p-6 pt-5 border border-t-0 border-overlay rounded-b-[inherit];
+.button {
+  --button-corte: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 12px) 100%,
+    0 100%
+  );
+}
+/* El corte es solo de la acción principal (y de los contenedores principales):
+   los botones secundarios, las opciones y los campos van rectos. Los icon-only
+   tampoco lo llevan: en 32–40px se come el ícono. */
+.button:is(
+    .button--primary,
+    .button--danger,
+    .button--marca
+  ):not(.button--icon-only) {
+  clip-path: var(--button-corte);
+
+  &:focus-visible:not([data-focused]),
+  &[data-focus-visible="true"] {
+    box-shadow: none;
+    outline: 2px solid var(--button-fg);
+    outline-offset: -4px;
   }
 }
-.modal__dialog.flex-row {
-  @apply p-0 bg-background;
-
-  & > .modal__header {
-    @apply p-6 bg-overlay;
-  }
-  & > .modal__body {
-    @apply m-0 p-6 border-y border-overlay;
-  }
-  & > .modal__body:last-child {
-    @apply border-r rounded-r-[inherit];
-  }
-  & > .modal__footer {
-    @apply mt-0 p-6 pt-5 border border-l-0 border-overlay rounded-r-[inherit];
-  }
+.button--secondary {
+  --button-fg: var(--foreground);
+}
+.button--marca {
+  font-family: var(--font-brand);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  --button-corte: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 18px) 100%,
+    0 100%
+  );
 }
 
-.drawer__dialog {
-  @apply p-0 bg-background;
+.modal__dialog,
+.alert-dialog__dialog {
+  --corte-x: 34px;
+  --corte-y: 23px;
+  /* Un escalón más claro que la pantalla; los campos suben con él. */
+  --field-background: #2a2a2d;
+  background-color: var(--overlay);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--corte-y)),
+    calc(100% - var(--corte-x)) 100%,
+    0 100%
+  );
+}
+.modal__heading,
+.alert-dialog__heading {
+  font-family: var(--font-brand);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.modal__header + .modal__body {
+  margin-top: 1rem;
+}
+/* El botón del pie no debe quedar bajo el corte de la esquina. */
+:is(.modal__footer, .alert-dialog__footer) {
+  margin-top: 1.5rem;
+  padding-right: 0.75rem;
+}
 
-  & > .drawer__header {
-    @apply px-6 py-4 bg-overlay;
-  }
-  & > .drawer__body {
-    @apply m-0 px-6 py-4 border-x border-overlay;
-  }
-  & > .drawer__footer {
-    @apply mt-0 px-6 py-4 border-x border-overlay;
-  }
+.popover,
+.dropdown__popover,
+.select__popover {
+  background-color: var(--overlay);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.toast {
+  background-color: var(--overlay);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 12px 32px rgb(0 0 0 / 0.5);
+}
+.tooltip {
+  background-color: var(--default);
+}
+
+.tabs--secondary > .tabs__list-container .tabs__tab {
+  width: auto;
+  height: 2.75rem;
+  padding-inline: 1rem;
+}
+
+/* Los avisos salen debajo de la barra superior. */
+.toast-region--top-end {
+  top: 4.25rem;
+}
+
+.toggle-button[data-selected="true"] {
+  background-color: var(--foreground);
+  color: var(--background);
 }
 
 .link:not(.button) {
-  @apply text-accent hover:text-accent-hover no-underline hover:underline;
+  @apply text-accent-bright no-underline hover:underline;
 }
-
-.tabs__tab {
-  justify-content: start;
-}
-
-.instance-btn {
-  @apply before:absolute
-    before:inset-0
-    before:rounded-[var(--instance-btn-radius,1.5rem)]
-    before:outline-solid
-    before:outline-2
-    before:outline-transparent
-    before:outline-offset-8
-    before:transition-[outline-color,outline-offset]
-    before:duration-250;
-
-  &:hover {
-    @apply before:outline-accent before:outline-offset-4 before:animate-outline-pulse;
-  }
-
-  &[data-selected="true"]::before {
-    outline-color: var(--accent);
-    outline-offset: 4px;
-  }
-}
-

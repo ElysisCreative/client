@@ -2,18 +2,18 @@ import { useEffect } from "react";
 import { Outlet } from "react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { getVersion } from "@tauri-apps/api/app";
 import { Toast } from "@heroui/react";
 import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
 import { useElysisSessionStore } from "./stores/elysisSessionStore";
-import Aside from "./components/Aside";
+import { useActivityStore } from "./stores/activityStore";
+import ActivityBar from "./components/ActivityBar";
+import CodeModal from "./components/CodeModal";
 import DeviceCodeModal from "./components/DeviceCodeModal";
 import FirstTimeModal from "./components/FirstTimeModal";
+import TopBar from "./components/TopBar";
 import { UpdateProvider } from "./context/updateContext";
-import { UpdateNotification } from "./components/UpdateNotification";
-
-const version = await getVersion();
+import { initMotion } from "./utils/motion";
 
 export default function Layout() {
   const provider = useInstanceStore((state) => state.provider);
@@ -29,6 +29,8 @@ export default function Layout() {
     useAuthStore.getState().init();
     useElysisSessionStore.getState().init();
     useInstanceStore.getState().init();
+    useActivityStore.getState().init();
+    void initMotion();
 
     window.addEventListener("contextmenu", preventContextMenu);
     return () => {
@@ -61,17 +63,15 @@ export default function Layout() {
 
   return (
     <UpdateProvider>
-      <Toast.Provider placement="top" maxVisibleToasts={5} />
-      <div className="flex-1 flex min-h-0">
-        <Aside />
+      <Toast.Provider placement="top end" maxVisibleToasts={5} />
+      <TopBar />
+      <div className="flex min-h-0 flex-1">
         <Outlet />
-        <span className="absolute bottom-1 right-4 text-muted/60 text-xs">
-          build-{version}
-        </span>
       </div>
+      <ActivityBar />
+      <CodeModal />
       <DeviceCodeModal />
       <FirstTimeModal />
-      <UpdateNotification />
     </UpdateProvider>
   );
 }
