@@ -19,7 +19,6 @@ import {
 } from "@heroui/react";
 import {
   KeyRoundIcon,
-  MegaphoneIcon,
   SearchIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
@@ -222,10 +221,6 @@ export default function Home() {
     : instances;
 
   const handleProviderChange = (value: Key | null) => {
-    if (value === "stackedhost-promo") {
-      window.open("https://stackedhost.com", "_blank", "noopener,noreferrer");
-      return;
-    }
     if (PROVIDERS.has((value as ProviderId) || "")) {
       setSelectedId(null);
       setQuery("");
@@ -301,18 +296,6 @@ export default function Home() {
                     <ListBox.ItemIndicator />
                   </ListBox.Item>
                 ))}
-                <ListBox.Item
-                  id="stackedhost-promo"
-                  textValue="StackedHost"
-                  className="border-t border-separator data-[selected=true]:hidden"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <MegaphoneIcon className="size-4 text-warning" />
-                    <Label className="text-xs text-muted">
-                      ¿Querés tu propio proveedor?
-                    </Label>
-                  </div>
-                </ListBox.Item>
               </ListBox>
             </Select.Popover>
           </Select>
