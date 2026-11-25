@@ -3,6 +3,7 @@ pub mod config;
 #[cfg(feature = "dev-screenshot")]
 pub mod dev;
 pub mod elysis_auth;
+pub mod graphics;
 pub mod instance;
 pub mod modrinth;
 pub mod news;

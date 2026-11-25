@@ -1233,6 +1233,7 @@ dependencies = [
  "flate2",
  "futures",
  "futures-util",
+ "gtk",
  "hex",
  "hostmylauncher",
  "hostmylauncher-tauri",
