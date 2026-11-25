@@ -4,80 +4,61 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  AlertDialog,
-  Avatar,
   Button,
-  Description,
-  Label,
-  NumberField,
-  Slider,
+  cn,
+  Input,
+  Spinner,
   Switch,
   Tabs,
+  TextField,
   toast,
+  useOverlayState,
   type Key,
 } from "@heroui/react";
 import {
-  ActivityIcon,
-  ArrowBigDownIcon,
-  BoxesIcon,
+  ArrowDownIcon,
+  ArrowLeftIcon,
   CopyIcon,
   FolderOpenIcon,
-  Gamepad2Icon,
-  LoaderCircleIcon,
-  MemoryStickIcon,
-  PlayIcon,
   RefreshCwIcon,
-  Settings2Icon,
-  SquareIcon,
-  TerminalIcon,
+  SearchIcon,
   Trash2Icon,
-  WrenchIcon,
 } from "lucide-react";
 import type { Route } from "./+types/instance";
 import { getRemoteInstance, useInstanceStore } from "~/stores/instanceStore";
+import { EmptyState, Plate } from "~/components/brand";
+import ConfirmDialog from "~/components/ConfirmDialog";
+import InstanceAction from "~/components/InstanceAction";
+import InstanceMedia from "~/components/InstanceMedia";
+import InstanceRequirements from "~/components/InstanceRequirements";
+import {
+  GameSettingsRows,
+  SettingRow,
+  SettingsGroup,
+  type GameSettings,
+} from "~/components/settings";
+import {
+  loaderLabel,
+  STATUS_LABELS,
+  useInstanceStatus,
+} from "~/utils/instanceStatus";
+import { formatMb, mbFromString } from "~/utils/memory";
 
 type SectionId = "overview" | "content" | "logs" | "settings";
 type SettingsSaveStatus = "idle" | "saving" | "saved" | "error";
 
-interface InstanceSettings {
-  width: number;
-  height: number;
-  fullscreen: boolean;
-  memoryMin: number;
-  memoryMax: number;
-}
-
 const SECTIONS = [
-  { id: "overview", label: "Resumen", icon: ActivityIcon },
-  { id: "content", label: "Contenido", icon: BoxesIcon },
-  { id: "logs", label: "Registros", icon: TerminalIcon },
-  { id: "settings", label: "Ajustes", icon: Settings2Icon },
+  { id: "overview", label: "Resumen" },
+  { id: "content", label: "Contenido" },
+  { id: "logs", label: "Registros" },
+  { id: "settings", label: "Ajustes" },
 ] as const;
 
-const LOADER_LABELS: Partial<Record<LoaderType, string>> = {
-  fabric: "Fabric",
-  forge: "Forge",
-  neoforge: "NeoForge",
-  quilt: "Quilt",
-  legacyfabric: "Legacy Fabric",
-};
+const MOD_SEARCH_FROM = 8;
 
-function mbFromString(value: string | null | undefined, fallback: number) {
-  const match = value?.trim().match(/^(\d+)([kmg]?)$/i);
-  if (!match) return fallback;
-
-  const amount = Number.parseInt(match[1], 10);
-  const unit = match[2].toLowerCase();
-  if (unit === "g") return amount * 1024;
-  if (unit === "k") return Math.max(1, Math.ceil(amount / 1024));
-  if (!unit) return Math.max(1, Math.ceil(amount / 1024 / 1024));
-  return amount;
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "Nunca";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Nunca";
+function formatDate(value: string | null | undefined, empty: string) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return empty;
   return new Intl.DateTimeFormat("es", {
     day: "numeric",
     month: "short",
@@ -92,29 +73,27 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
   const navigate = useNavigate();
   const installed = useInstanceStore((state) => state.installed.get(id));
   const isRunning = useInstanceStore((state) => state.running.includes(id));
-  const isLaunching = useInstanceStore((state) =>
-    state.pendingLaunch.includes(id),
-  );
-  const isStopping = useInstanceStore((state) =>
-    state.pendingStop.includes(id),
-  );
+  const status = useInstanceStatus(id);
+  const deleteDialog = useOverlayState();
+  const [modToDelete, setModToDelete] = useState<InstalledMod | null>(null);
+  const modDeleteDialog = useOverlayState();
   const [remote, setRemote] = useState<Instance | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId>("overview");
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [installing, setInstalling] = useState(false);
+  const [modQuery, setModQuery] = useState("");
   const [mods, setMods] = useState<InstalledMod[]>([]);
   const [modsLoading, setModsLoading] = useState(false);
   const [logs, setLogs] = useState<InstanceLogPayload[]>([]);
   const [logCount, setLogCount] = useState(0);
   const [systemRamMb, setSystemRamMb] = useState(8192);
-  const [settings, setSettings] = useState<InstanceSettings | null>(null);
+  const [settings, setSettings] = useState<GameSettings | null>(null);
   const [settingsSaveStatus, setSettingsSaveStatus] =
     useState<SettingsSaveStatus>("idle");
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const terminalRef = useRef<HTMLDivElement>(null);
   const autoScrollLogs = useRef(true);
-  const settingsRef = useRef<InstanceSettings | null>(null);
+  const settingsRef = useRef<GameSettings | null>(null);
   const settingsSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const logVirtualizer = useVirtualizer({
     count: logs.length,
@@ -125,15 +104,12 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
 
   const display = remote ?? installed;
   const loaderType = remote?.loader.type ?? installed?.loader_type;
-  const loaderBuild = remote?.loader.build ?? installed?.loader_build;
 
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
       setLoading(true);
-      setLogs([]);
-      setLogCount(0);
       try {
         const current = useInstanceStore.getState().installed.get(id);
         const [remoteResult, localResult, config, ramBytes] = await Promise.all([
@@ -203,7 +179,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, installed?.id]);
 
   useEffect(() => {
     if (activeSection !== "logs" || !terminalRef.current) return;
@@ -220,11 +196,13 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
+    setLogs([]);
+    setLogCount(0);
 
     listen<InstanceLogPayload>("instance-log", (event) => {
       if (event.payload.instanceId !== id) return;
       setLogCount((count) => count + 1);
-       setLogs((current) => [...current, event.payload]);
+      setLogs((current) => [...current, event.payload]);
     }).then((cleanup) => {
       if (disposed) cleanup();
       else unlisten = cleanup;
@@ -294,7 +272,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
     if (!terminal) return;
 
     autoScrollLogs.current = true;
-    terminal.scrollTo({ top: terminal.scrollHeight, behavior: "smooth" });
+    terminal.scrollTo({ top: terminal.scrollHeight });
     setShowScrollToBottom(false);
   };
 
@@ -335,7 +313,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
     });
   };
 
-  const persistSettings = async (nextSettings: InstanceSettings) => {
+  const persistSettings = async (nextSettings: GameSettings) => {
     setSettingsSaveStatus("saving");
     try {
       const updated = await invoke<InstalledInstance>(
@@ -362,7 +340,7 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
     }
   };
 
-  const queueSettingsSave = (nextSettings: InstanceSettings) => {
+  const queueSettingsSave = (nextSettings: GameSettings) => {
     settingsRef.current = nextSettings;
     setSettings(nextSettings);
     setSettingsSaveStatus("saving");
@@ -373,675 +351,523 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
     }, 400);
   };
 
-  const updateSettings = (patch: Partial<InstanceSettings>) => {
+  const updateSettings = (patch: Partial<GameSettings>) => {
     const current = settingsRef.current;
     if (!current) return;
     queueSettingsSave({ ...current, ...patch });
   };
 
-  if (loading && !display) {
-    return (
-      <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted">
-        <LoaderCircleIcon className="size-5 animate-spin text-accent" />
-        <p>Cargando administración…</p>
-      </main>
-    );
-  }
-
   if (!display) {
+    if (loading) {
+      return (
+        <main className="flex min-w-0 flex-1 items-center justify-center gap-3 text-muted">
+          <Spinner size="sm" color="current" />
+          Cargando instancia…
+        </main>
+      );
+    }
     return (
-      <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted">
-        <img src="/images/mascot/crys/zzz.png" alt="" className="size-40" />
-        <p>No se encontró la instancia.</p>
-        <Button variant="secondary" onPress={() => navigate("/")}>
-          Volver al inicio
-        </Button>
+      <main className="flex min-w-0 flex-1">
+        <EmptyState
+          error
+          title="No encontramos esta instancia"
+          action={
+            <Button onPress={() => navigate("/")}>Volver al inicio</Button>
+          }
+        >
+          Puede que el proveedor la haya quitado o que necesites un código.
+        </EmptyState>
       </main>
     );
   }
 
-  if (!installed) {
-    return (
-      <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted">
-        <Avatar size="lg">
-          <Avatar.Image src={display.icon ?? undefined} />
-          <Avatar.Fallback>{display.title.slice(0, 2)}</Avatar.Fallback>
-        </Avatar>
-        <h1 className="text-xl font-semibold">{display.title}</h1>
-        <p>Instalá esta instancia para poder jugarla y administrarla.</p>
-        <div className="flex gap-2">
-          <Button variant="secondary" onPress={() => navigate("/")}>
-            Volver al inicio
-          </Button>
-          <Button
-            variant="primary"
-            isPending={installing}
-            onPress={async () => {
-              setInstalling(true);
-              try {
-                await useInstanceStore.getState().install(id);
-              } finally {
-                setInstalling(false);
-              }
-            }}
-          >
-            Instalar
-          </Button>
-        </div>
-      </main>
-    );
-  }
+  const enabledMods = mods.filter((mod) => mod.enabled).length;
+  const query = modQuery.trim().toLocaleLowerCase();
+  const shownMods = query
+    ? mods.filter((mod) =>
+        `${mod.name} ${mod.filename}`.toLocaleLowerCase().includes(query),
+      )
+    : mods;
+  const busy = status !== "installed" || busyAction !== null;
+
+  const facts: [string, string][] = [
+    ["Minecraft", display.minecraft_version],
+    [
+      "Loader",
+      [
+        loaderLabel(loaderType),
+        remote?.loader.build ?? installed?.loader_build,
+      ]
+        .filter((part) => part && part !== "latest")
+        .join(" "),
+    ],
+    ...(remote
+      ? ([
+          [
+            "Cuentas",
+            remote.users.noPremium ? "Microsoft y offline" : "Solo Microsoft",
+          ],
+        ] as [string, string][])
+      : []),
+    ...(installed
+      ? ([
+          ["Java", installed.java_version || "Automático"],
+          [
+            "Memoria",
+            `${formatMb(settings?.memoryMin ?? 512)} – ${formatMb(settings?.memoryMax ?? 2048)}`,
+          ],
+          ["Última partida", formatDate(installed.last_played, "Todavía no")],
+          ["Instalada", formatDate(installed.created_at, "Sin datos")],
+        ] as [string, string][])
+      : []),
+  ];
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto p-4">
-      <header className="relative isolate min-h-[8.5rem] overflow-hidden rounded-2xl bg-surface text-white [@media(max-height:40rem)]:min-h-28">
-        {display.landscape ? (
-          <img
-            src={display.landscape}
-            alt=""
-            className="absolute inset-0 -z-20 size-full object-cover"
-          />
-        ) : null}
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(0,0,0,0.86),rgba(0,0,0,0.48)_58%,rgba(0,0,0,0.22)),linear-gradient(0deg,rgba(0,0,0,0.64),transparent_68%)]" />
-        <div className="absolute bottom-5 left-5 flex max-w-[calc(100%-15rem)] items-center gap-3.5 max-[52rem]:max-w-[calc(100%-11rem)] [@media(max-height:40rem)]:bottom-4">
-          <Avatar
-            size="lg"
-            className="shrink-0 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.28)]"
-          >
-            <Avatar.Image src={display.icon ?? undefined} />
-            <Avatar.Fallback>{display.title.slice(0, 2)}</Avatar.Fallback>
-          </Avatar>
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight xl:text-2xl">
+    <main className="flex min-w-0 flex-1 flex-col">
+      <header className="relative isolate flex shrink-0 flex-col justify-end gap-3 overflow-hidden bg-surface px-8 pt-16 pb-6 max-[60rem]:px-5 [@media(max-height:40rem)]:pt-13 [@media(max-height:40rem)]:pb-4">
+        <InstanceMedia
+          src={display.landscape}
+          className="absolute inset-0 -z-20 size-full"
+        />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgb(11_11_12/.95),rgb(11_11_12/.35)_75%),linear-gradient(90deg,rgb(11_11_12/.7),transparent_70%)]" />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="absolute top-3 left-5 text-white/85 max-[60rem]:left-2"
+          onPress={() => navigate(-1)}
+        >
+          <ArrowLeftIcon />
+          Volver
+        </Button>
+        <div className="flex items-end justify-between gap-6">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h1 className="line-clamp-2 font-brand text-[length:clamp(1.75rem,3.4vw,2.75rem)] leading-[1.05] text-balance text-white">
               {display.title}
             </h1>
-            <p className="mt-1 truncate text-xs text-white/70 xl:text-sm">
-              Minecraft {display.minecraft_version}
-              {loaderType ? ` · ${LOADER_LABELS[loaderType] ?? loaderType}` : ""}
-              {loaderBuild ? ` ${loaderBuild}` : ""}
-            </p>
+            <Plate
+              lead={STATUS_LABELS[status]}
+              quiet={status === "available" || status === "installed"}
+            >
+              Minecraft {display.minecraft_version} · {loaderLabel(loaderType)}
+            </Plate>
+            {remote ? (
+              <InstanceRequirements
+                instance={remote}
+                className="text-white/90"
+              />
+            ) : null}
           </div>
-        </div>
-        <div className="absolute right-5 bottom-5 flex gap-2 [@media(max-height:40rem)]:bottom-4">
-          <Button
-            variant={isRunning ? "danger" : "primary"}
-            size="lg"
-            isDisabled={isLaunching || isStopping}
-            className="data-[disabled=true]:opacity-100"
-            onPress={() =>
-              void runAction(isRunning ? "stop" : "launch", () =>
-                isRunning
-                  ? useInstanceStore.getState().stop(id)
-                  : useInstanceStore.getState().launch(id),
-              )
-            }
-          >
-            {isLaunching || isStopping ? (
-              <LoaderCircleIcon className="size-4 animate-spin" />
-            ) : isRunning ? (
-              <SquareIcon className="size-4 fill-current" />
-            ) : (
-              <PlayIcon className="size-4 fill-current" />
-            )}
-            {isLaunching
-              ? "Iniciando…"
-              : isStopping
-                ? "Deteniendo…"
-                : isRunning
-                  ? "Detener"
-                  : "Jugar"}
-          </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            isIconOnly
-            aria-label="Abrir carpeta de la instancia"
-            className="max-[52rem]:hidden"
-            onPress={() => void handleOpenFolder()}
-          >
-            <FolderOpenIcon className="size-4" />
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {installed ? (
+              <Button
+                variant="secondary"
+                isIconOnly
+                aria-label="Abrir la carpeta de la instancia"
+                className="size-14"
+                onPress={() => void handleOpenFolder()}
+              >
+                <FolderOpenIcon className="size-5" />
+              </Button>
+            ) : null}
+            <InstanceAction id={id} title={display.title} size="lg" />
+          </div>
         </div>
       </header>
 
-      <div className="mt-4 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-5 max-[52rem]:grid-cols-1">
+      {installed ? (
         <Tabs
           aria-label="Administrar instancia"
+          variant="secondary"
           selectedKey={activeSection}
           onSelectionChange={(key: Key | null) => {
             if (key && SECTIONS.some((section) => section.id === key)) {
               setActiveSection(key as SectionId);
             }
           }}
-          className="sticky top-0 self-start max-[52rem]:static max-[52rem]:z-10 max-[52rem]:overflow-x-auto"
+          className="shrink-0"
         >
-          <Tabs.List className="flex-col gap-1 max-[52rem]:flex-row">
-            {SECTIONS.map((section) => (
-              <Tabs.Tab
-                key={section.id}
-                id={section.id}
-                className="w-full justify-start gap-2 rounded-xl max-[52rem]:w-auto max-[52rem]:flex-1 max-[52rem]:shrink-0"
-              >
-                <section.icon className="size-4" />
-                {section.label}
-                {section.id === "logs" && logCount > 0 ? (
-                  <span className="ml-auto min-w-5 rounded-full bg-surface-tertiary px-1.5 py-0.5 text-center text-[0.625rem] text-muted tabular-nums">
-                    {logCount > 999 ? "+999" : logCount}
-                  </span>
-                ) : null}
-                <Tabs.Indicator />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs>
-
-        <div className="min-w-0 px-1 pt-1">
-          {activeSection === "overview" ? (
-            <div className="flex flex-col gap-8">
-              <section aria-labelledby="instance-status-title">
-                <div className="mb-4">
-                  <div>
-                    <h2
-                      id="instance-status-title"
-                      className="text-base font-[650] tracking-[-0.015em]"
-                    >
-                      Estado de la instancia
-                    </h2>
-                    <p className="mt-1 text-xs text-muted">
-                      Información local y estado de ejecución.
-                    </p>
-                  </div>
-                </div>
-                <dl className="grid grid-cols-2 border-t border-separator">
-                  <div className="min-w-0 border-b border-separator py-3.5 pr-4">
-                    <dt className="text-[0.6875rem] text-muted">Última partida</dt>
-                    <dd className="mt-1 truncate text-[0.8125rem] font-semibold tabular-nums">
-                      {formatDate(installed.last_played)}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 border-b border-l border-separator py-3.5 pl-4">
-                    <dt className="text-[0.6875rem] text-muted">Instalada</dt>
-                    <dd className="mt-1 truncate text-[0.8125rem] font-semibold tabular-nums">
-                      {formatDate(installed.created_at)}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 border-b border-separator py-3.5 pr-4">
-                    <dt className="text-[0.6875rem] text-muted">Memoria</dt>
-                    <dd className="mt-1 truncate text-[0.8125rem] font-semibold tabular-nums">
-                      {settings?.memoryMin ?? 512}–{settings?.memoryMax ?? 2048} MB
-                    </dd>
-                  </div>
-                  <div className="min-w-0 border-b border-l border-separator py-3.5 pl-4">
-                    <dt className="text-[0.6875rem] text-muted">Java</dt>
-                    <dd className="mt-1 truncate text-[0.8125rem] font-semibold tabular-nums">
-                      {installed.java_version || "Automático"}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section aria-labelledby="maintenance-title">
-                <div className="mb-4 flex items-start justify-between gap-4">
-                  <div>
-                    <h2
-                      id="maintenance-title"
-                      className="text-base font-[650] tracking-[-0.015em]"
-                    >
-                      Mantenimiento
-                    </h2>
-                    <p className="mt-1 text-xs text-muted">
-                      Revisá la instalación sin perder tus mundos.
-                    </p>
-                  </div>
-                </div>
-                <div className="border-t border-separator">
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-separator py-3">
-                    <WrenchIcon className="size-5 text-muted" />
-                    <span className="flex min-w-0 flex-col">
-                      <strong className="text-[0.8125rem] font-semibold">
-                        Archivos de la instancia
-                      </strong>
-                      <small className="truncate text-[0.6875rem] text-muted">
-                        Restaura mods y configuraciones administradas.
-                      </small>
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      isDisabled={busyAction !== null}
-                      onPress={() =>
-                        void runAction("repair-instance", () =>
-                          useInstanceStore
-                            .getState()
-                            .checkAndOnlyInstall("instance", id),
-                        )
-                      }
-                    >
-                      {busyAction === "repair-instance" ? (
-                        <LoaderCircleIcon className="size-4 animate-spin" />
-                      ) : (
-                        <RefreshCwIcon className="size-4" />
-                      )}
-                      Verificar
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-separator py-3">
-                    <Gamepad2Icon className="size-5 text-muted" />
-                    <span className="flex min-w-0 flex-col">
-                      <strong className="text-[0.8125rem] font-semibold">
-                        Archivos de Minecraft
-                      </strong>
-                      <small className="truncate text-[0.6875rem] text-muted">
-                        Comprueba juego, loader, librerías y Java.
-                      </small>
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      isDisabled={busyAction !== null}
-                      onPress={() =>
-                        void runAction("repair-minecraft", () =>
-                          useInstanceStore
-                            .getState()
-                            .checkAndOnlyInstall("minecraft", id),
-                        )
-                      }
-                    >
-                      {busyAction === "repair-minecraft" ? (
-                        <LoaderCircleIcon className="size-4 animate-spin" />
-                      ) : (
-                        <RefreshCwIcon className="size-4" />
-                      )}
-                      Verificar
-                    </Button>
-                  </div>
-                </div>
-              </section>
-
-              <section className="flex items-center justify-between gap-4 border-t border-danger/35 pt-4">
-                <div>
-                  <h2 className="text-base font-[650] tracking-[-0.015em]">
-                    Remover instancia
-                  </h2>
-                  <p className="mt-1 text-xs text-muted">
-                    Remueve esta instancia junto con todos sus datos.
-                  </p>
-                </div>
-                <AlertDialog>
-                  <Button variant="danger-soft" size="sm">
-                    <Trash2Icon className="size-4" />
-                    Eliminar
-                  </Button>
-                  <AlertDialog.Backdrop>
-                    <AlertDialog.Container>
-                      <AlertDialog.Dialog className="sm:max-w-md">
-                        <AlertDialog.Header>
-                          <AlertDialog.Heading>
-                            ¿Eliminar {display.title}?
-                          </AlertDialog.Heading>
-                        </AlertDialog.Header>
-                        <AlertDialog.Body>
-                          Esta acción no se puede deshacer. Se eliminarán la
-                          instancia y todos sus datos locales.
-                        </AlertDialog.Body>
-                        <AlertDialog.Footer>
-                          <Button slot="close" variant="tertiary">
-                            Cancelar
-                          </Button>
-                          <Button
-                            slot="close"
-                            variant="danger"
-                            onPress={() => {
-                              void useInstanceStore.getState().remove(id);
-                              navigate("/");
-                            }}
-                          >
-                            Eliminar instancia
-                          </Button>
-                        </AlertDialog.Footer>
-                      </AlertDialog.Dialog>
-                    </AlertDialog.Container>
-                  </AlertDialog.Backdrop>
-                </AlertDialog>
-              </section>
-            </div>
-          ) : null}
-
-          {activeSection === "content" ? (
-            <section aria-labelledby="content-title">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div>
-                  <h2
-                    id="content-title"
-                    className="text-base font-[650] tracking-[-0.015em]"
-                  >
-                    Contenido instalado
-                  </h2>
-                  <p className="mt-1 text-xs text-muted">
-                    Mods detectados en la carpeta local de esta instancia.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isIconOnly
-                  aria-label="Actualizar lista de mods"
-                  isDisabled={modsLoading}
-                  onPress={() => void loadMods()}
+          <Tabs.ListContainer className="px-4 max-[60rem]:px-1">
+            <Tabs.List>
+              {SECTIONS.map((section) => (
+                <Tabs.Tab
+                  key={section.id}
+                  id={section.id}
+                  className="gap-2 font-brand text-[13px] font-normal tracking-[.06em] uppercase"
                 >
-                  <RefreshCwIcon
-                    className={`size-4 ${modsLoading ? "animate-spin" : ""}`}
-                  />
-                </Button>
-              </div>
+                  {section.label}
+                  {section.id === "logs" && logCount > 0 ? (
+                    <span className="bg-default px-1.5 py-0.5 font-sans text-[11px] leading-none tracking-normal text-muted tabular-nums">
+                      {logCount > 999 ? "999+" : logCount}
+                    </span>
+                  ) : null}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
+        </Tabs>
+      ) : null}
 
-              {modsLoading && mods.length === 0 ? (
-                <div className="flex min-h-68 flex-col items-center justify-center gap-2.5 border-t border-separator text-center text-muted">
-                  <LoaderCircleIcon className="size-5 animate-spin" />
-                  <p>Leyendo contenido…</p>
-                </div>
-              ) : mods.length === 0 ? (
-                <div className="flex min-h-68 flex-col items-center justify-center gap-2.5 border-t border-separator text-center text-muted">
-                  <BoxesIcon className="size-9" />
-                  <h3 className="text-[0.9375rem] font-[650] text-foreground">
-                    No hay mods instalados
-                  </h3>
-                  <p className="max-w-96 text-xs">
-                    Podés agregar archivos manualmente desde la carpeta local.
-                  </p>
-                  <Button variant="secondary" onPress={() => void handleOpenFolder()}>
-                    <FolderOpenIcon className="size-4" />
-                    Abrir carpeta
-                  </Button>
-                </div>
-              ) : (
-                <ul className="border-t border-separator">
-                  {mods.map((mod) => {
-                    const isBusy = busyAction === `mod:${mod.filename}`;
-                    return (
-                      <li
-                        key={mod.filename}
-                        className="flex items-center gap-3 border-b border-separator py-2.5"
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col px-8 pt-6 max-[60rem]:px-5",
+          activeSection === "logs" && installed
+            ? "pb-6"
+            : "overflow-y-auto pb-8",
+        )}
+      >
+        {!installed || activeSection === "overview" ? (
+          <div className="grid max-w-5xl grid-cols-2 gap-x-12 gap-y-8 max-[52rem]:grid-cols-1">
+            <section aria-labelledby="facts-title">
+              <h2 id="facts-title" className="mb-3 font-brand text-lg">
+                Ficha técnica
+              </h2>
+              <dl>
+                {facts.map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex justify-between gap-6 border-b border-separator py-2.5 text-sm"
+                  >
+                    <dt className="shrink-0 text-muted">{label}</dt>
+                    <dd className="truncate tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            {installed ? (
+              <section aria-labelledby="maintenance-title">
+                <h2
+                  id="maintenance-title"
+                  className="mb-3 font-brand text-lg"
+                >
+                  Mantenimiento
+                </h2>
+                <div className="flex flex-col gap-1.5">
+                  {(
+                    [
+                      [
+                        "instance",
+                        "Archivos de la instancia",
+                        "Restaura mods y configuraciones administradas. Puede reemplazar cambios locales; tus mundos no se tocan.",
+                      ],
+                      [
+                        "minecraft",
+                        "Archivos de Minecraft",
+                        "Comprueba el juego, el loader, las librerías y Java.",
+                      ],
+                    ] as const
+                  ).map(([scope, label, description]) => (
+                    <SettingRow
+                      key={scope}
+                      label={label}
+                      description={description}
+                    >
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isDisabled={busy}
+                        isPending={busyAction === `verify-${scope}`}
+                        onPress={() =>
+                          void runAction(`verify-${scope}`, () =>
+                            useInstanceStore
+                              .getState()
+                              .checkAndOnlyInstall(scope, id),
+                          )
+                        }
                       >
-                        <div className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[0.65rem] bg-surface-secondary text-muted">
-                          {mod.icon_url ? (
-                            <img src={mod.icon_url} alt="" className="size-full object-cover" />
-                          ) : (
-                            <BoxesIcon className="size-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{mod.name}</p>
-                          <p className="truncate text-xs text-muted">{mod.filename}</p>
-                        </div>
-                        <Switch
-                          aria-label={`${mod.enabled ? "Desactivar" : "Activar"} ${mod.name}`}
-                          isSelected={mod.enabled}
-                          isDisabled={isBusy}
-                          onChange={(enabled) => void handleToggleMod(mod, enabled)}
+                        Verificar
+                      </Button>
+                    </SettingRow>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
+
+        {installed && activeSection === "content" ? (
+          <section
+            aria-label="Contenido instalado"
+            className="flex max-w-5xl flex-1 flex-col"
+          >
+            <div className="mb-3 flex items-center gap-2">
+              <p className="mr-auto text-sm text-muted">
+                {mods.length > 0
+                  ? `${mods.length} ${mods.length === 1 ? "mod" : "mods"}${enabledMods < mods.length ? `, ${mods.length - enabledMods} sin activar` : ""}`
+                  : null}
+              </p>
+              {mods.length >= MOD_SEARCH_FROM ? (
+                <TextField
+                  aria-label="Buscar mods"
+                  value={modQuery}
+                  onChange={setModQuery}
+                  className="relative w-56"
+                >
+                  <SearchIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted" />
+                  <Input placeholder="Buscar" className="w-full pl-9" />
+                </TextField>
+              ) : null}
+              <Button
+                variant="tertiary"
+                isIconOnly
+                aria-label="Actualizar lista de mods"
+                isDisabled={modsLoading}
+                onPress={() => void loadMods()}
+              >
+                <RefreshCwIcon className={cn(modsLoading && "animate-spin")} />
+              </Button>
+            </div>
+
+            {mods.length === 0 ? (
+              modsLoading ? (
+                <p className="m-auto flex items-center gap-3 text-sm text-muted">
+                  <Spinner size="sm" color="current" />
+                  Leyendo contenido…
+                </p>
+              ) : (
+                <EmptyState
+                  title="No hay mods instalados"
+                  action={
+                    <Button
+                      variant="secondary"
+                      onPress={() => void handleOpenFolder()}
+                    >
+                      <FolderOpenIcon />
+                      Abrir carpeta
+                    </Button>
+                  }
+                >
+                  Podés agregar archivos a mano en la carpeta de la instancia.
+                </EmptyState>
+              )
+            ) : shownMods.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted">
+                No hay resultados para “{modQuery.trim()}”.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {shownMods.map((mod) => {
+                  const isBusy = busyAction === `mod:${mod.filename}`;
+                  return (
+                    <li
+                      key={mod.filename}
+                      className="flex items-center gap-4 bg-surface py-2 pr-2 pl-3"
+                    >
+                      {mod.icon_url ? (
+                        <img
+                          src={mod.icon_url}
+                          alt=""
+                          className="size-9 shrink-0 object-cover"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="grid size-9 shrink-0 place-items-center bg-surface-tertiary font-brand text-sm text-muted uppercase"
                         >
+                          {mod.name.slice(0, 1)}
+                        </span>
+                      )}
+                      <div
+                        className={cn(
+                          "min-w-0 flex-1",
+                          !mod.enabled && "opacity-60",
+                        )}
+                      >
+                        <p className="truncate text-sm">{mod.name}</p>
+                        <p className="truncate text-xs text-muted">
+                          {mod.filename}
+                        </p>
+                      </div>
+                      <Switch
+                        aria-label={`${mod.enabled ? "Desactivar" : "Activar"} ${mod.name}`}
+                        isSelected={mod.enabled}
+                        isDisabled={isBusy}
+                        onChange={(enabled) =>
+                          void handleToggleMod(mod, enabled)
+                        }
+                      >
+                        <Switch.Content>
                           <Switch.Control>
                             <Switch.Thumb />
                           </Switch.Control>
-                        </Switch>
-                        <AlertDialog>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            isIconOnly
-                            aria-label={`Eliminar ${mod.name}`}
-                            isDisabled={isBusy}
-                          >
-                            {isBusy ? (
-                              <LoaderCircleIcon className="size-4 animate-spin" />
-                            ) : (
-                              <Trash2Icon className="size-4" />
-                            )}
-                          </Button>
-                          <AlertDialog.Backdrop>
-                            <AlertDialog.Container>
-                              <AlertDialog.Dialog className="sm:max-w-md">
-                                <AlertDialog.Header>
-                                  <AlertDialog.Icon status="danger" />
-                                  <AlertDialog.Heading>
-                                    ¿Eliminar {mod.name}?
-                                  </AlertDialog.Heading>
-                                </AlertDialog.Header>
-                                <AlertDialog.Body>
-                                  El archivo {mod.filename} se borrará de la instancia.
-                                </AlertDialog.Body>
-                                <AlertDialog.Footer>
-                                  <Button slot="close" variant="tertiary">
-                                    Cancelar
-                                  </Button>
-                                  <Button
-                                    slot="close"
-                                    variant="danger"
-                                    onPress={() => void handleDeleteMod(mod.filename)}
-                                  >
-                                    Eliminar
-                                  </Button>
-                                </AlertDialog.Footer>
-                              </AlertDialog.Dialog>
-                            </AlertDialog.Container>
-                          </AlertDialog.Backdrop>
-                        </AlertDialog>
-                      </li>
+                        </Switch.Content>
+                      </Switch>
+                      <Button
+                        variant="ghost"
+                        isIconOnly
+                        aria-label={`Eliminar ${mod.name}`}
+                        isDisabled={isBusy}
+                        className="text-muted hover:text-danger-soft-foreground"
+                        onPress={() => {
+                          setModToDelete(mod);
+                          modDeleteDialog.open();
+                        }}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
+        {installed && activeSection === "logs" ? (
+          <section
+            aria-label="Registros en vivo"
+            className="relative flex min-h-0 flex-1 flex-col"
+          >
+            <div
+              ref={terminalRef}
+              onScroll={handleLogsScroll}
+              className="selectable min-h-0 flex-1 overflow-auto bg-surface p-4 font-mono text-xs leading-[1.65] text-foreground/85"
+              role="log"
+              aria-live="off"
+            >
+              {logs.length === 0 ? (
+                <p className="grid h-full place-items-center font-sans text-sm text-muted">
+                  {isRunning
+                    ? "Esperando nuevos mensajes…"
+                    : "Iniciá la instancia para ver sus registros."}
+                </p>
+              ) : (
+                <div
+                  className="relative w-full"
+                  style={{ height: logVirtualizer.getTotalSize() }}
+                >
+                  {logVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const entry = logs[virtualRow.index];
+
+                    return (
+                      <p
+                        key={virtualRow.key}
+                        data-index={virtualRow.index}
+                        ref={logVirtualizer.measureElement}
+                        className="absolute top-0 left-0 grid w-full grid-cols-[3.25rem_minmax(0,1fr)] gap-2.5 break-words whitespace-pre-wrap"
+                        style={{
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                      >
+                        <span
+                          className={cn(
+                            "uppercase",
+                            entry.type === "warn"
+                              ? "text-warning"
+                              : entry.type === "error" ||
+                                  entry.type === "fatal"
+                                ? "text-danger-soft-foreground"
+                                : "text-muted",
+                          )}
+                        >
+                          {entry.type}
+                        </span>
+                        {entry.content}
+                      </p>
                     );
                   })}
-                </ul>
-              )}
-            </section>
-          ) : null}
-
-          {activeSection === "logs" ? (
-            <section className="min-h-0" aria-labelledby="logs-title">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div>
-                  <h2
-                    id="logs-title"
-                    className="text-base font-[650] tracking-[-0.015em]"
-                  >
-                    Registros en vivo
-                  </h2>
                 </div>
-                <div className="flex items-center gap-2">
+              )}
+            </div>
+            {logs.length > 0 ? (
+              <div className="absolute right-4 bottom-4 flex gap-1.5">
+                {showScrollToBottom ? (
                   <Button
                     size="sm"
                     variant="secondary"
-                    isDisabled={logs.length === 0}
-                    onPress={() => void handleCopyLogs()}
-                  >
-                    <CopyIcon className="size-4" />
-                    Copiar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={!showScrollToBottom}
                     onPress={handleScrollToBottom}
                   >
-                    <ArrowBigDownIcon className="size-4" />
+                    <ArrowDownIcon />
                     Ir al final
                   </Button>
-                </div>
-              </div>
-              <div className="rounded-xl bg-surface p-3">
-                <div
-                  ref={terminalRef}
-                  onScroll={handleLogsScroll}
-                  className="logs-selectable min-h-80 max-h-[calc(100vh-18rem)] overflow-auto rounded-lg bg-black p-3.5 font-mono text-[0.6875rem] leading-[1.6] text-[oklch(83%_0.015_27.44)]"
-                  role="log"
-                  aria-live="polite"
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => void handleCopyLogs()}
                 >
-                  {logs.length === 0 ? (
-                    <div className="flex min-h-72 flex-col items-center justify-center gap-2.5 text-center text-muted">
-                      <TerminalIcon className="size-7" />
-                      <p>{isRunning ? "Esperando nuevos mensajes…" : "Iniciá la instancia para ver sus registros."}</p>
-                    </div>
-                  ) : (
-                    <div
-                      className="relative w-full"
-                      style={{ height: logVirtualizer.getTotalSize() }}
-                    >
-                      {logVirtualizer.getVirtualItems().map((virtualRow) => {
-                        const entry = logs[virtualRow.index];
-
-                        return (
-                          <p
-                            key={virtualRow.key}
-                            data-index={virtualRow.index}
-                            ref={logVirtualizer.measureElement}
-                            className="absolute top-0 left-0 grid w-full grid-cols-[3.25rem_minmax(0,1fr)] gap-2.5 whitespace-pre-wrap break-words"
-                            style={{
-                              transform: `translateY(${virtualRow.start}px)`,
-                            }}
-                          >
-                            <span
-                              className={`text-[0.625rem] uppercase ${entry.type === "warn" ? "text-warning" : entry.type === "error" || entry.type === "fatal" ? "text-danger" : "text-muted"}`}
-                            >
-                              {entry.type}
-                            </span>
-                            {entry.content}
-                          </p>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                  <CopyIcon />
+                  Copiar
+                </Button>
               </div>
-            </section>
-          ) : null}
+            ) : null}
+          </section>
+        ) : null}
 
-          {activeSection === "settings" && settings ? (
-            <section aria-labelledby="settings-title">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div>
-                  <h2
-                    id="settings-title"
-                    className="text-base font-[650] tracking-[-0.015em]"
-                  >
-                    Ajustes de ejecución
-                  </h2>
-                  <p className="mt-1 text-xs text-muted">
-                    Estos valores reemplazan la configuración general.
-                  </p>
-                </div>
-                <span className="text-xs text-muted" aria-live="polite">
-                  {settingsSaveStatus === "saving"
-                    ? "Guardando…"
-                    : settingsSaveStatus === "saved"
-                      ? "Guardado"
-                      : settingsSaveStatus === "error"
-                        ? "No se pudo guardar"
-                        : null}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-4 border-t border-separator py-5">
-                <div className="flex items-start gap-3">
-                  <Gamepad2Icon className="mt-0.5 size-5 text-accent" />
-                  <div>
-                    <h3 className="text-sm font-[650]">Ventana del juego</h3>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Resolución inicial y modo de pantalla.
-                    </p>
-                  </div>
-                </div>
-                <Switch
-                  isSelected={settings.fullscreen}
-                  onChange={(fullscreen) => updateSettings({ fullscreen })}
-                  className="justify-between"
+        {installed && activeSection === "settings" && settings ? (
+          <div className="-mt-6 max-w-5xl">
+            <SettingsGroup
+              id="instance-game"
+              title="Juego"
+              description={
+                <>
+                  Reemplazan los ajustes generales solo en esta instancia.
+                  <span aria-live="polite" className="mt-2 block">
+                    {settingsSaveStatus === "saving"
+                      ? "Guardando…"
+                      : settingsSaveStatus === "saved"
+                        ? "Guardado"
+                        : settingsSaveStatus === "error"
+                          ? "No se pudo guardar"
+                          : null}
+                  </span>
+                </>
+              }
+            >
+              <GameSettingsRows
+                value={settings}
+                systemRamMb={systemRamMb}
+                onChange={updateSettings}
+                onMemoryPreview={(memory) => {
+                  const current = settingsRef.current;
+                  if (!current) return;
+                  settingsRef.current = { ...current, ...memory };
+                  setSettings(settingsRef.current);
+                }}
+              />
+            </SettingsGroup>
+            <SettingsGroup id="instance-remove" title="Eliminar">
+              <SettingRow
+                label="Eliminar esta instancia"
+                description="Borra del disco la instancia y todos sus datos, incluidos los mundos."
+              >
+                <Button
+                  variant="danger-soft"
+                  size="sm"
+                  onPress={deleteDialog.open}
                 >
-                  <Switch.Content>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                    Pantalla completa
-                  </Switch.Content>
-                  <Description>Ignora la resolución al iniciar.</Description>
-                </Switch>
-                <div className="grid grid-cols-2 gap-3">
-                  <NumberField
-                    minValue={640}
-                    step={1}
-                    value={settings.width}
-                    isDisabled={settings.fullscreen}
-                    onChange={(width) => updateSettings({ width })}
-                  >
-                    <Label>Ancho</Label>
-                    <NumberField.Group>
-                      <NumberField.DecrementButton />
-                      <NumberField.Input />
-                      <NumberField.IncrementButton />
-                    </NumberField.Group>
-                  </NumberField>
-                  <NumberField
-                    minValue={480}
-                    step={1}
-                    value={settings.height}
-                    isDisabled={settings.fullscreen}
-                    onChange={(height) => updateSettings({ height })}
-                  >
-                    <Label>Alto</Label>
-                    <NumberField.Group>
-                      <NumberField.DecrementButton />
-                      <NumberField.Input />
-                      <NumberField.IncrementButton />
-                    </NumberField.Group>
-                  </NumberField>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-4 border-t border-separator py-5">
-                <div className="flex items-start gap-3">
-                  <MemoryStickIcon className="mt-0.5 size-5 text-accent" />
-                  <div>
-                    <h3 className="text-sm font-[650]">Memoria asignada</h3>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Rango mínimo y máximo disponible para Java.
-                    </p>
-                  </div>
-                </div>
-                <Slider
-                  minValue={512}
-                  maxValue={systemRamMb}
-                  step={256}
-                  value={[settings.memoryMin, settings.memoryMax]}
-                  formatOptions={{ style: "unit", unit: "megabyte" }}
-                  onChange={(value) => {
-                    const [memoryMin, memoryMax] = value as number[];
-                    const next = settingsRef.current;
-                    if (!next) return;
-                    settingsRef.current = { ...next, memoryMin, memoryMax };
-                    setSettings(settingsRef.current);
-                  }}
-                  onChangeEnd={(value) => {
-                    const [memoryMin, memoryMax] = value as number[];
-                    updateSettings({ memoryMin, memoryMax });
-                  }}
-                >
-                  <div className="flex justify-between gap-4">
-                    <Label>Rango mín. – máx.</Label>
-                    <Slider.Output />
-                  </div>
-                  <Slider.Track>
-                    {({ state }) => (
-                      <>
-                        <Slider.Fill />
-                        {state.values.map((_, index) => (
-                          <Slider.Thumb key={index} index={index} />
-                        ))}
-                      </>
-                    )}
-                  </Slider.Track>
-                </Slider>
-                <Description>RAM detectada: {systemRamMb} MB</Description>
-              </div>
-            </section>
-          ) : null}
-        </div>
+                  <Trash2Icon />
+                  Eliminar
+                </Button>
+              </SettingRow>
+            </SettingsGroup>
+          </div>
+        ) : null}
       </div>
+
+      <ConfirmDialog
+        state={deleteDialog}
+        title={`¿Eliminar ${display.title}?`}
+        confirm="Eliminar instancia"
+        onConfirm={() => {
+          void useInstanceStore.getState().remove(id);
+          navigate("/biblioteca");
+        }}
+      >
+        Se borran del disco la instancia y todos sus datos, incluidos los mundos.
+        Esta acción no se puede deshacer.
+      </ConfirmDialog>
+      <ConfirmDialog
+        state={modDeleteDialog}
+        title={`¿Eliminar ${modToDelete?.name ?? ""}?`}
+        confirm="Eliminar mod"
+        onConfirm={() =>
+          modToDelete && void handleDeleteMod(modToDelete.filename)
+        }
+      >
+        El archivo {modToDelete?.filename} se borra de la instancia.
+      </ConfirmDialog>
     </main>
   );
 }

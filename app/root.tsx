@@ -6,12 +6,14 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { Button } from "@heroui/react";
 import type { Route } from "./+types/root";
+import { EmptyState } from "./components/brand";
 import "./app.css";
 
 export default function App() {
   return (
-    <html suppressHydrationWarning lang="en">
+    <html suppressHydrationWarning lang="es">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -34,30 +36,36 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
+  let title = "Algo se rompió";
+  let details = "Ocurrió un error inesperado. Reiniciá el client para seguir.";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
+    title = error.status === 404 ? "No encontramos esa pantalla" : "Error";
+    details = error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
+    <main className="flex h-full flex-1 flex-col overflow-y-auto">
+      <EmptyState
+        error
+        title={title}
+        action={
+          <Button onPress={() => window.location.assign("/")}>
+            Volver al inicio
+          </Button>
+        }
+      >
+        {details}
+      </EmptyState>
+      {stack ? (
+        <pre className="selectable overflow-x-auto p-6 font-mono text-xs text-muted">
           <code>{stack}</code>
         </pre>
-      )}
+      ) : null}
     </main>
   );
 }

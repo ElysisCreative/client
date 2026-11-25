@@ -1,30 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
-  AlertDialog,
   Button,
-  Card,
-  Chip,
-  Description,
-  EmptyState,
+  cn,
+  Input,
+  TextField,
   toast,
+  ToggleButton,
+  ToggleButtonGroup,
   useOverlayState,
 } from "@heroui/react";
-import {
-  CheckIcon,
-  PlusCircleIcon,
-  Trash2Icon,
-  UploadIcon,
-  UserRoundIcon,
-} from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import {
   useSkinStore,
   type ArmStyle,
   type SavedSkin,
 } from "~/stores/skinStore";
 import { useAuthStore } from "~/stores/authStore";
+import { EmptyState, PageHeader, IsoGrid } from "~/components/brand";
+import ConfirmDialog from "~/components/ConfirmDialog";
 import SkinViewer from "~/components/SkinViewer";
-import SkinEditModal from "~/components/SkinEditModal";
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -35,90 +29,56 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-function SkinPreview({
+function SkinCard({
   skin,
-  isPreview,
+  isSelected,
   isActive,
-  setPreview,
+  onSelect,
 }: {
   skin: SavedSkin;
-  isPreview: boolean;
+  isSelected: boolean;
   isActive: boolean;
-  setPreview: (id: string) => void;
+  onSelect: () => void;
 }) {
-  const handleDelete = () => {
-    useSkinStore.getState().remove(skin.id);
-  };
-
   return (
-    <>
-      <div className="group relative">
-        <Button
-          variant="ghost"
-          aria-label={skin.name}
-          className="instance-btn w-full h-auto p-0"
-          onPress={() => setPreview(skin.id)}
-        >
-          <div className="w-full aspect-[0.90/1] flex items-center justify-center bg-surface-secondary rounded-3xl overflow-hidden">
-            <img
-              src={skin.previewUrl}
-              alt={skin.name}
-              className="w-[90%] h-full [image-rendering:pixelated] object-cover object-[0_-14px] brightness-110"
-            />
-          </div>
-          {(isPreview || isActive) && (
-            <Chip
-              variant="primary"
-              color="accent"
-              size="sm"
-              className="absolute bottom-3 left-3"
-            >
-              {isActive ? "Activa" : "Seleccionada"}
-            </Chip>
-          )}
-        </Button>
-        <div className="absolute bottom-0 left-0 w-full px-2 py-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <SkinEditModal skin={skin} />
-          <AlertDialog>
-            <Button
-              variant="tertiary"
-              size="sm"
-              isIconOnly
-              aria-label="Eliminar skin"
-              className="text-danger"
-            >
-              <Trash2Icon className="size-4" />
-            </Button>
-            <AlertDialog.Backdrop>
-              <AlertDialog.Container>
-                <AlertDialog.Dialog>
-                  <AlertDialog.Header>
-                    <AlertDialog.Heading>Eliminar skin</AlertDialog.Heading>
-                  </AlertDialog.Header>
-                  <AlertDialog.Body>
-                    <p className="text-sm text-muted">
-                      ¿Seguro que quieres eliminar la skin?
-                    </p>
-                  </AlertDialog.Body>
-                  <AlertDialog.Footer>
-                    <Button slot="close" variant="tertiary">
-                      Cancelar
-                    </Button>
-                    <Button variant="danger" onPress={handleDelete}>
-                      Eliminar
-                    </Button>
-                  </AlertDialog.Footer>
-                </AlertDialog.Dialog>
-              </AlertDialog.Container>
-            </AlertDialog.Backdrop>
-          </AlertDialog>
-        </div>
-      </div>
-    </>
+    <button
+      type="button"
+      aria-pressed={isSelected}
+      onClick={onSelect}
+      className={cn(
+        "corte focus-inset group relative block w-full cursor-pointer overflow-hidden text-left transition-colors",
+        isSelected
+          ? "bg-default"
+          : "bg-surface hover:bg-surface-secondary",
+      )}
+    >
+      <span className="block aspect-[0.95/1] overflow-hidden">
+        {skin.previewUrl ? (
+          <img
+            src={skin.previewUrl}
+            alt=""
+            className="pixelated size-full object-cover object-[0_-14px] brightness-110 full-motion:transition-[scale] full-motion:duration-300 full-motion:ease-brand full-motion:group-hover:scale-105"
+          />
+        ) : null}
+      </span>
+      <span
+        className={cn(
+          "flex h-10 items-center gap-2 pr-8 pl-3 text-sm",
+          isSelected && "bg-accent text-accent-foreground",
+        )}
+      >
+        <span className="truncate">{skin.name}</span>
+      </span>
+      {isActive ? (
+        <span className="corte-placa absolute top-0 left-0 bg-foreground py-1.5 pr-4 pl-2.5 font-brand text-[10px] tracking-[.1em] text-background uppercase">
+          En uso
+        </span>
+      ) : null}
+    </button>
   );
 }
 
-function SkinUpload({ setPreview }: { setPreview: (id: string) => void }) {
+function SkinUpload({ onAdded }: { onAdded: (id: string) => void }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleAddFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,7 +91,7 @@ function SkinUpload({ setPreview }: { setPreview: (id: string) => void }) {
       const skin = await useSkinStore
         .getState()
         .add({ name, armStyle: "wide", dataUrl });
-      setPreview(skin.id);
+      onAdded(skin.id);
     } catch (err) {
       toast.danger("No se pudo añadir la skin", { description: String(err) });
     }
@@ -146,143 +106,250 @@ function SkinUpload({ setPreview }: { setPreview: (id: string) => void }) {
         className="hidden"
         onChange={handleAddFile}
       />
-      <Button
-        variant="secondary"
-        className="w-full h-auto aspect-[0.90/1] flex-col items-center text-muted"
-        onPress={() => fileInputRef.current?.click()}
-      >
-        <PlusCircleIcon className="size-6" />
+      <Button onPress={() => fileInputRef.current?.click()}>
+        <PlusIcon />
         Agregar skin
       </Button>
     </>
   );
 }
 
-export default function Skins() {
-  const skins = useSkinStore((s) => s.skins);
-  const loading = useSkinStore((s) => s.loading);
-  const activeId = useSkinStore((s) => s.activeId);
-
-  const selected = useAuthStore((s) => s.selected);
-  const account = useMemo(
-    () => useAuthStore.getState().getSelected(),
-    [selected],
-  );
-  const isMicrosoft = account?.type === "microsoft";
-
-  const [previewId, setPreviewId] = useState<string | null>(null);
+/** Nombre, brazos y acciones de la skin elegida: todo se guarda al cambiarlo. */
+function SkinEditor({
+  skin,
+  isActive,
+  isMicrosoft,
+  onRemoved,
+}: {
+  skin: SavedSkin;
+  isActive: boolean;
+  isMicrosoft: boolean;
+  onRemoved: () => void;
+}) {
+  const [name, setName] = useState(skin.name);
   const [applying, setApplying] = useState(false);
+  const deleteDialog = useOverlayState();
 
-  // Recarga la biblioteca de la cuenta seleccionada al entrar y al cambiarla.
-  useEffect(() => {
-    useSkinStore.getState().load();
-  }, [selected]);
+  useEffect(() => setName(skin.name), [skin.id, skin.name]);
 
-  const preview = useMemo(
-    () =>
-      skins.find((s) => s.id === previewId) ??
-      skins.find((s) => s.id === activeId) ??
-      (() => {
-        const skin = account?.minecraft.profile?.skins.find(
-          (s) => s.state === "ACTIVE",
-        );
-        if (!skin) return null;
-        return {
-          id: "",
-          dataUrl: skin?.url,
-          armStyle: skin?.variant === "CLASSIC" ? "wide" : ("slim" as ArmStyle),
-        };
-      })(),
-    [skins, previewId, activeId, account],
-  );
+  const update = (data: Partial<Pick<SavedSkin, "name" | "armStyle">>) =>
+    useSkinStore
+      .getState()
+      .update(skin.id, data)
+      .catch((err) => {
+        console.error(err);
+        toast.danger("No se pudo guardar la skin");
+      });
 
-  const handleApply = async () => {
-    if (!preview) return;
+  const saveName = () => {
+    const next = name.trim();
+    if (!next) setName(skin.name);
+    else if (next !== skin.name) void update({ name: next });
+  };
+
+  const apply = async () => {
     setApplying(true);
-    const res = await useSkinStore.getState().applyToMicrosoft(preview.id);
+    const res = await useSkinStore.getState().applyToMicrosoft(skin.id);
     setApplying(false);
     if (res.ok) {
-      useSkinStore.getState().setActive(preview.id);
+      useSkinStore.getState().setActive(skin.id);
       toast.success("Skin aplicada a tu cuenta de Microsoft");
     } else
       toast.danger("No se pudo aplicar la skin", { description: res.error });
   };
 
   return (
-    <main className="flex-1 flex flex-col">
-      <div className="p-4 flex items-center justify-between">
-        <h1 className="text-accent text-2xl font-brand font-bold uppercase">
-          Skins
-        </h1>
-        <p className="sr-only">Skins: biblioteca y editor de apariencia</p>
-      </div>
-
-      {!account ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-2">
-          <img
-            src="/images/mascot/crys/cables.png"
-            className="w-60 h-60 object-contain"
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-1.5">
+        <TextField
+          aria-label="Nombre de la skin"
+          value={name}
+          onChange={setName}
+          className="min-w-0 flex-1"
+        >
+          <Input
+            className="w-full"
+            onBlur={saveName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
           />
-          <p className="text-sm text-muted font-semibold">
-            Inicia sesión para gestionar tus skins
-          </p>
-        </div>
-      ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,256px)_1fr] gap-4 px-4 pt-0">
-          {/* Panel izquierdo: visor 3D + acciones */}
-          <div className="flex flex-col justify-center items-center gap-3">
-            <div className="h-80">
-              {preview ? (
-                <SkinViewer
-                  dataUrl={preview.dataUrl}
-                  armStyle={preview.armStyle}
-                  className="size-full"
-                />
-              ) : (
-                <div className="size-full flex flex-col items-center justify-center gap-2 text-muted">
-                  <Description>Sin skin seleccionada</Description>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <Button
-                variant="primary"
-                size="sm"
-                isDisabled={!isMicrosoft || applying}
-                onPress={handleApply}
-              >
-                <CheckIcon className="size-4" />
-                {applying ? "Aplicando…" : "Aplicar"}
-              </Button>
-              {!isMicrosoft && (
-                <Description>
-                  Solo las cuentas de Microsoft pueden cambiar su skin.
-                </Description>
-              )}
-            </div>
-          </div>
-          {/* Panel derecho: biblioteca */}
-          <div className="min-h-0 h-full p-4 overflow-y-auto">
-            <ul className="grid grid-cols-[repeat(auto-fit,minmax(140px,150px))] gap-4">
-              <SkinUpload setPreview={setPreviewId} />
-              {skins.map((skin) => {
-                const isPreview = preview?.id === skin.id;
-                const isActive = activeId === skin.id;
-                return (
-                  <li key={skin.id}>
-                    <SkinPreview
-                      skin={skin}
-                      isPreview={isPreview}
-                      isActive={isActive}
-                      setPreview={setPreviewId}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        </TextField>
+        <Button
+          variant="tertiary"
+          isIconOnly
+          aria-label={`Eliminar ${skin.name}`}
+          className="text-muted hover:text-danger-soft-foreground"
+          onPress={deleteDialog.open}
+        >
+          <Trash2Icon />
+        </Button>
+      </div>
+      <ToggleButtonGroup
+        aria-label="Brazos"
+        selectionMode="single"
+        disallowEmptySelection
+        fullWidth
+        selectedKeys={[skin.armStyle]}
+        onSelectionChange={(keys) => {
+          const [armStyle] = [...keys] as ArmStyle[];
+          if (armStyle && armStyle !== skin.armStyle) void update({ armStyle });
+        }}
+      >
+        <ToggleButton id="wide" className="min-w-0 flex-1 px-2">
+          Clásica
+        </ToggleButton>
+        <ToggleButton id="slim" className="min-w-0 flex-1 px-2">
+          Slim
+        </ToggleButton>
+      </ToggleButtonGroup>
+      <Button
+        fullWidth
+        className="button--marca mt-1.5 h-12"
+        isDisabled={!isMicrosoft}
+        isPending={applying}
+        onPress={() => void apply()}
+      >
+        {applying ? "Aplicando…" : isActive ? "Volver a aplicar" : "Usar esta skin"}
+      </Button>
+      {isMicrosoft ? null : (
+        <p className="pt-1 text-xs text-pretty text-muted">
+          Solo las cuentas de Microsoft pueden cambiar su skin. Podés guardar
+          skins acá y aplicarlas cuando entres con una.
+        </p>
       )}
+      <ConfirmDialog
+        state={deleteDialog}
+        title={`¿Eliminar ${skin.name}?`}
+        confirm="Eliminar skin"
+        onConfirm={() => {
+          onRemoved();
+          void useSkinStore.getState().remove(skin.id);
+        }}
+      >
+        Se borra de tu biblioteca. Si la estás usando en tu cuenta, ahí no
+        cambia nada.
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+export default function Skins() {
+  const skins = useSkinStore((s) => s.skins);
+  const activeId = useSkinStore((s) => s.activeId);
+  const account = useAuthStore((s) => s.accounts.get(s.selected ?? ""));
+  const selected = account?.minecraft.uuid;
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Recarga la biblioteca de la cuenta seleccionada al entrar y al cambiarla.
+  useEffect(() => {
+    setSelectedId(null);
+    void useSkinStore.getState().load();
+  }, [selected]);
+
+  const skin =
+    skins.find((s) => s.id === selectedId) ??
+    skins.find((s) => s.id === activeId);
+
+  // Sin una skin guardada elegida, se muestra la que tiene puesta la cuenta.
+  const shown = useMemo(() => {
+    if (skin) return { dataUrl: skin.dataUrl, armStyle: skin.armStyle };
+    const current = account?.minecraft.profile?.skins.find(
+      (s) => s.state === "ACTIVE",
+    );
+    return {
+      dataUrl: current?.url ?? "/images/steve.png",
+      armStyle: (current?.variant === "SLIM" ? "slim" : "wide") as ArmStyle,
+    };
+  }, [skin, account]);
+
+  if (!account) {
+    return (
+      <main className="flex flex-1">
+        <EmptyState
+          title="Iniciá sesión para ver tus skins"
+          action={
+            <Button
+              onPress={() => window.dispatchEvent(new Event("open-main-menu"))}
+            >
+              Iniciar sesión
+            </Button>
+          }
+        >
+          Cada cuenta guarda su propia biblioteca de skins.
+        </EmptyState>
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex min-w-0 flex-1">
+      <section
+        aria-label="Vista previa"
+        className="relative isolate flex w-[clamp(16rem,30vw,22rem)] shrink-0 flex-col overflow-hidden bg-surface"
+      >
+        <IsoGrid className="absolute inset-0 -z-10 text-white/[.05]" />
+        {/* Degradado y no un blur: con el visor 3D encima, el blur se
+            recalculaba en cada cuadro. */}
+        <div className="absolute inset-x-0 bottom-0 -z-10 h-3/5 bg-[radial-gradient(60%_70%_at_50%_85%,color-mix(in_srgb,var(--accent)_26%,transparent),transparent)]" />
+        <div className="min-h-0 flex-1 cursor-grab p-4 active:cursor-grabbing">
+          <SkinViewer
+            dataUrl={shown.dataUrl}
+            armStyle={shown.armStyle}
+            className="size-full"
+          />
+        </div>
+        <div className="bg-surface p-5">
+          {skin ? (
+            <SkinEditor
+              skin={skin}
+              isActive={skin.id === activeId}
+              isMicrosoft={account.type === "microsoft"}
+              onRemoved={() => setSelectedId(null)}
+            />
+          ) : (
+            <p className="text-sm text-pretty text-muted">
+              {skins.length > 0
+                ? "Elegí una skin para editarla o usarla."
+                : account.type === "microsoft"
+                  ? `Así se ve ${account.minecraft.name} ahora.`
+                  : "Agregá una skin para verla acá."}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section
+        aria-label="Biblioteca de skins"
+        className="flex min-w-0 flex-1 flex-col"
+      >
+        <PageHeader
+          title="Skins"
+          detail={`Biblioteca de ${account.minecraft.name}`}
+        >
+          <SkinUpload onAdded={setSelectedId} />
+        </PageHeader>
+        {skins.length === 0 ? (
+          <EmptyState title="No hay skins guardadas">
+            Agregá un archivo PNG de 64×64 y lo tenés a mano para cambiarla
+            cuando quieras.
+          </EmptyState>
+        ) : (
+          <ul className="grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
+            {skins.map((s) => (
+              <li key={s.id}>
+                <SkinCard
+                  skin={s}
+                  isSelected={s.id === skin?.id}
+                  isActive={s.id === activeId}
+                  onSelect={() => setSelectedId(s.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
