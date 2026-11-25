@@ -75,5 +75,9 @@ raw-window-handle = { version = "0.6", optional = true }
 dev-screenshot = ["dep:xcap", "dep:windows", "dep:raw-window-handle"]
 dev-mcp = []
 
+# GL probe (`has_hardware_acceleration`). Same version Tauri already uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"

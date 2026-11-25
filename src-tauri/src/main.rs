@@ -9,6 +9,7 @@ mod state;
 use commands::auth::*;
 use commands::config::*;
 use commands::elysis_auth::*;
+use commands::graphics::*;
 use commands::instance::*;
 use commands::modrinth::*;
 use commands::news::*;
@@ -161,6 +162,7 @@ fn main() {
       set_config,
       get_config,
       get_system_ram,
+      has_hardware_acceleration,
       login_microsoft,
       login_microsoft_devicecode,
       cancel_microsoft_devicecode,
