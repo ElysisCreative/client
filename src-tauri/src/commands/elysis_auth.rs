@@ -338,7 +338,7 @@ pub async fn get_elysis_session() -> Result<Option<Value>, String> {
 }
 
 #[command]
-pub fn logout_elysis() -> Result<(), String> {
+pub async fn logout_elysis() -> Result<(), String> {
   clear_bearer()
 }
 

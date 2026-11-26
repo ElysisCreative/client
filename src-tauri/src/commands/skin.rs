@@ -78,18 +78,18 @@ fn bytes_to_data_url(bytes: &[u8]) -> String {
 }
 
 #[command]
-pub fn load_skin_index(uuid: String) -> Vec<SkinMeta> {
+pub async fn load_skin_index(uuid: String) -> Vec<SkinMeta> {
   read_index(&uuid)
 }
 
 #[command]
-pub fn load_skin_data_url(uuid: String, id: String) -> Option<String> {
+pub async fn load_skin_data_url(uuid: String, id: String) -> Option<String> {
   let path = skin_png_path(&uuid, &id).ok()?;
   fs::read(path).ok().map(|bytes| bytes_to_data_url(&bytes))
 }
 
 #[command]
-pub fn load_all_skins(uuid: String) -> Vec<SavedSkin> {
+pub async fn load_all_skins(uuid: String) -> Vec<SavedSkin> {
   read_index(&uuid)
     .into_iter()
     .filter_map(|meta| {
@@ -108,7 +108,7 @@ pub fn load_all_skins(uuid: String) -> Vec<SavedSkin> {
 }
 
 #[command]
-pub fn add_skin(
+pub async fn add_skin(
   uuid: String,
   name: String,
   arm_style: String,
@@ -149,7 +149,7 @@ pub fn add_skin(
 }
 
 #[command]
-pub fn update_skin(
+pub async fn update_skin(
   uuid: String,
   id: String,
   name: Option<String>,
@@ -183,7 +183,7 @@ pub fn update_skin(
 }
 
 #[command]
-pub fn delete_skin(uuid: String, id: String) -> Result<(), String> {
+pub async fn delete_skin(uuid: String, id: String) -> Result<(), String> {
   let png = skin_png_path(&uuid, &id)?;
   if png.exists() {
     fs::remove_file(&png).map_err(|e| e.to_string())?;

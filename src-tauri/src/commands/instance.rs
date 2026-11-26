@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+use std::time::{Duration, Instant};
 use tauri::Emitter;
 use tauri::{command, AppHandle, State};
 
@@ -21,7 +22,7 @@ use minecraft_java_rs_core::{
 use tokio::sync::mpsc;
 
 use crate::commands::auth::offline_uuid;
-use crate::commands::config::get_config;
+use crate::commands::config::read_config;
 use crate::ilog;
 use crate::ilog_err;
 use crate::state::instance_manager::InstalledInstance;
@@ -117,7 +118,7 @@ pub async fn launch_instance(
   if state.running.lock().unwrap().contains_key(&instance_id) {
     return Err("La instancia ya está en ejecución.".into());
   }
-  let config = get_config();
+  let config = read_config();
   let game_default = config.get("game_default");
   let global_str = |key: &str| {
     game_default
@@ -269,6 +270,10 @@ pub async fn launch_instance(
   let pending_exit_ev = pending_exit.clone();
   let id_ev = instance_id.clone();
   let id_ev2 = instance_id.clone();
+  let instances_ev = state.instances.clone();
+  // Play time counts from here to the moment the process exits (JVM start-up
+  // included: it's time the game is open for the player).
+  let session_start = std::time::Instant::now();
   tokio::spawn(async move {
     let mut log_buf: Vec<String> = Vec::new();
     let mut exit_code: i32 = -1;
@@ -311,6 +316,17 @@ pub async fn launch_instance(
         }
         _ => {}
       }
+    }
+
+    // Sum this session to the instance's play time; the UI updates from the
+    // event (it carries the whole instance, like `list_instances`).
+    let session_secs = session_start.elapsed().as_secs();
+    let updated = instances_ev
+      .lock()
+      .unwrap()
+      .add_play_time(&id_ev2, session_secs);
+    if let Some(updated) = updated {
+      app_ev2.emit("instance-updated", updated).ok();
     }
 
     // All events drained — safe to inspect the full log.
@@ -376,7 +392,7 @@ pub async fn install_minecraft(
   };
 
   // Ajustes de red/descarga configurables desde la pestaña "Conexión".
-  let config = get_config();
+  let config = read_config();
   let app_cfg = config.get("app");
   let app_bool = |key: &str| {
     app_cfg
@@ -468,104 +484,104 @@ pub async fn install_minecraft(
   let id_ev = instance_id.clone();
   let mc_version_ev = instance.minecraft_version.clone();
   tokio::spawn(async move {
+    // mc-core reports every file (thousands for assets). Each event is run on
+    // the webview's main thread, so a flood of them stalls the UI: progress
+    // goes out at most every PROGRESS_EVERY, the last value is held and sent
+    // before the next stage (or when the download ends), never dropped.
+    const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+    const SPEED_EVERY: Duration = Duration::from_millis(500);
+    let mut last_progress: Option<Instant> = None;
+    let mut last_speed: Option<Instant> = None;
+    let mut held: Option<ProgressPayload> = None;
+
+    let emit = |payload: ProgressPayload| {
+      app_ev.emit("minecraft-progress", payload).ok();
+    };
+    let data = |kind: String| {
+      Some(ProgressData {
+        instance_id: Some(id_ev.clone()),
+        mc_version: Some(mc_version_ev.clone()),
+        kind: Some(kind),
+      })
+    };
+
     while let Some(event) = rx.recv().await {
-      match event {
+      // Counted progress (download/check) may wait; anything else flushes it.
+      let counted = match event {
         LaunchEvent::Progress {
           downloaded,
           total,
           kind,
-        } => {
-          app_ev
-            .emit(
-              "minecraft-progress",
-              ProgressPayload {
-                values: [downloaded as usize, total.max(1) as usize],
-                method: Download,
-                indeterminate: false,
-                data: Some(ProgressData {
-                  instance_id: Some(id_ev.clone()),
-                  mc_version: Some(mc_version_ev.clone()),
-                  kind: Some(kind),
-                }),
-              },
-            )
-            .ok();
-        }
-        LaunchEvent::Extract(name) => {
-          app_ev
-            .emit(
-              "minecraft-progress",
-              ProgressPayload {
-                values: [0, 0],
-                method: Extract,
-                indeterminate: true,
-                data: Some(ProgressData {
-                  instance_id: Some(id_ev.clone()),
-                  mc_version: Some(mc_version_ev.clone()),
-                  kind: Some(name),
-                }),
-              },
-            )
-            .ok();
-        }
+        } => Some((downloaded as usize, total.max(1) as usize, Download, kind)),
         LaunchEvent::Check {
           current,
           total,
           kind,
-        } => {
-          app_ev
-            .emit(
-              "minecraft-progress",
-              ProgressPayload {
-                values: [current as usize, total.max(1) as usize],
-                method: Check,
-                indeterminate: false,
-                data: Some(ProgressData {
-                  instance_id: Some(id_ev.clone()),
-                  mc_version: Some(mc_version_ev.clone()),
-                  kind: Some(kind),
-                }),
-              },
-            )
-            .ok();
-        }
-        LaunchEvent::Patch(msg) => {
-          app_ev
-            .emit(
-              "minecraft-progress",
-              ProgressPayload {
-                values: [0, 0],
-                method: Patch,
-                indeterminate: true,
-                data: Some(ProgressData {
-                  instance_id: Some(id_ev.clone()),
-                  mc_version: Some(mc_version_ev.clone()),
-                  kind: Some(msg),
-                }),
-              },
-            )
-            .ok();
-        }
+        } => Some((current as usize, total.max(1) as usize, Check, kind)),
         LaunchEvent::Speed(bps) => {
-          app_ev
-            .emit(
-              "download-speed",
-              DownloadSpeedPayload {
-                bps,
-                instance_id: Some(id_ev.clone()),
-              },
-            )
-            .ok();
+          if last_speed.is_none_or(|at| at.elapsed() >= SPEED_EVERY) {
+            last_speed = Some(Instant::now());
+            app_ev
+              .emit(
+                "download-speed",
+                DownloadSpeedPayload {
+                  bps,
+                  instance_id: Some(id_ev.clone()),
+                },
+              )
+              .ok();
+          }
+          continue;
         }
-        LaunchEvent::GameDownloadFinished => {
-          ilog_err!("GameDownloadFinished {}", id_ev.clone());
-          app_ev.emit("minecraft-done", id_ev.clone()).ok();
+        other => {
+          if let Some(payload) = held.take() {
+            emit(payload);
+          }
+          match other {
+            LaunchEvent::Extract(name) => emit(ProgressPayload {
+              values: [0, 0],
+              method: Extract,
+              indeterminate: true,
+              data: data(name),
+            }),
+            LaunchEvent::Patch(msg) => emit(ProgressPayload {
+              values: [0, 0],
+              method: Patch,
+              indeterminate: true,
+              data: data(msg),
+            }),
+            LaunchEvent::GameDownloadFinished => {
+              ilog!("Minecraft descargado para la instancia {}", id_ev);
+              app_ev.emit("minecraft-done", id_ev.clone()).ok();
+            }
+            LaunchEvent::Error(msg) => {
+              ilog_err!("[mc-core] {}", msg);
+            }
+            _ => {}
+          }
+          None
         }
-        LaunchEvent::Error(msg) => {
-          ilog_err!("[mc-core] {}", msg);
+      };
+
+      if let Some((current, total, method, kind)) = counted {
+        let payload = ProgressPayload {
+          values: [current, total],
+          method,
+          indeterminate: false,
+          data: data(kind),
+        };
+        let done = current >= total;
+        if done || last_progress.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY) {
+          held = None;
+          last_progress = Some(Instant::now());
+          emit(payload);
+        } else {
+          held = Some(payload);
         }
-        _ => {}
       }
+    }
+    if let Some(payload) = held.take() {
+      emit(payload);
     }
   });
 
@@ -585,7 +601,7 @@ struct SkipSugestedRamPayload {
 }
 
 #[command]
-pub fn create_instance(
+pub async fn create_instance(
   app: AppHandle,
   launcher_id: String,
   id: String,
@@ -600,7 +616,7 @@ pub fn create_instance(
   sugested_ram: Option<u32>,
   state: State<'_, AppState>,
 ) -> Result<InstalledInstance, String> {
-  let total_ram = crate::commands::get_system_ram(); // bytes (sysinfo 0.30)
+  let total_ram = crate::commands::total_memory(); // bytes
 
   let mut manager = state.instances.lock().unwrap();
   let is_new = !manager.instances.contains_key(&id);
@@ -653,7 +669,7 @@ pub fn list_instances(state: State<'_, AppState>) -> Vec<InstalledInstance> {
 }
 
 #[command]
-pub fn update_instance_settings(
+pub async fn update_instance_settings(
   instance_id: String,
   width: u32,
   height: u32,
@@ -686,7 +702,7 @@ pub struct UninstallInstanceResult {
 }
 
 #[command]
-pub fn uninstall_instance(
+pub async fn uninstall_instance(
   id: String,
   state: State<'_, AppState>,
   bridge: State<'_, Bridge>,
@@ -719,7 +735,7 @@ pub fn uninstall_instance(
 }
 
 #[command]
-pub fn open_instance_folder(id: String, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn open_instance_folder(id: String, state: State<'_, AppState>) -> Result<(), String> {
   // Resolver el path desde el manager.
   let path = {
     let manager = state.instances.lock().unwrap();

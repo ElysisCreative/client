@@ -1240,6 +1240,7 @@ dependencies = [
  "image 0.25.10",
  "keyring",
  "lazy_static",
+ "log",
  "md5",
  "minecraft-java-rs-core",
  "oauth2",

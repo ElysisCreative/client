@@ -127,7 +127,7 @@ fn sanitized_config() -> Value {
 }
 
 #[command]
-pub fn set_config(key: String, value: Value) -> Result<(), String> {
+pub async fn set_config(key: String, value: Value) -> Result<(), String> {
   // La config tiene dos niveles fijos: "<section>.<key>".
   let parts: Vec<&str> = key.split('.').collect();
   if parts.len() != 2 {
@@ -163,7 +163,12 @@ pub fn set_config(key: String, value: Value) -> Result<(), String> {
 }
 
 #[command]
-pub fn get_config() -> Value {
+pub async fn get_config() -> Value {
+  read_config()
+}
+
+/// The validated config, for Rust callers (the command is async).
+pub fn read_config() -> Value {
   sanitized_config()
 }
 
