@@ -192,9 +192,9 @@ function Status({ targetId }: { targetId: string | null }) {
     );
   }
   if (othersRunning.length) return <RunningLine id={othersRunning[0]} />;
-  // En Inicio y en la instancia el nombre ya está en grande.
-  if (!title || location.pathname === "/" || location.pathname.startsWith("/instance/"))
-    return null;
+  // En Inicio la barra juega lo que está en grande. En el resto (también en
+  // una instancia, donde actúa sobre ella y no sobre la elegida) dice cuál.
+  if (!title || location.pathname === "/") return null;
   return (
     <p className="flex min-w-0 flex-col items-end gap-0.5 text-right">
       <span className="max-w-full truncate text-sm">{title}</span>
