@@ -17,6 +17,7 @@ export default defineConfig({
       "@tauri-apps/api/event",
       "@tauri-apps/api/window",
       "@tauri-apps/plugin-dialog",
+      "@tauri-apps/plugin-notification",
       "@tauri-apps/plugin-process",
       "@tauri-apps/plugin-updater",
       "lucide-react",
