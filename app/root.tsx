@@ -9,6 +9,9 @@ import {
 import { Button } from "@heroui/react";
 import type { Route } from "./+types/root";
 import { EmptyState } from "./components/brand";
+import { PROVIDER_PICKER } from "./data/providers.data";
+import { REDUCE_MOTION_KEY } from "./utils/preferences";
+import { LOCALE_KEY, t } from "./i18n";
 import "./app.css";
 
 export default function App() {
@@ -20,8 +23,16 @@ export default function App() {
         <title>Elysis Client</title>
         <Links />
         <script>
-          const provider = localStorage.getItem("selectedProvider") || "";
-          document.documentElement.setAttribute("data-provider", provider);
+          {`if (localStorage.getItem("${LOCALE_KEY}") === "en") document.documentElement.lang = "en";`}
+        </script>
+        {/* Antes de pintar: sin esto la primera pantalla entra animada. */}
+        <script>
+          {`if (localStorage.getItem("${REDUCE_MOTION_KEY}") === "1") { document.documentElement.setAttribute("data-motion", "lite"); document.documentElement.setAttribute("data-reduce-motion", ""); }`}
+        </script>
+        <script>
+          {PROVIDER_PICKER
+            ? `document.documentElement.setAttribute("data-provider", localStorage.getItem("selectedProvider") || "");`
+            : ""}
         </script>
       </head>
       <body className="h-full flex flex-col">
@@ -36,12 +47,12 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title = "Algo se rompió";
-  let details = "Ocurrió un error inesperado. Reiniciá el client para seguir.";
+  let title = t("Algo se rompió");
+  let details = t("Ocurrió un error inesperado. Reinicia el client para seguir.");
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    title = error.status === 404 ? "No encontramos esa pantalla" : "Error";
+    title = error.status === 404 ? t("No encontramos esa pantalla") : "Error";
     details = error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
@@ -55,7 +66,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         title={title}
         action={
           <Button onPress={() => window.location.assign("/")}>
-            Volver al inicio
+            {t("Volver al inicio")}
           </Button>
         }
       >

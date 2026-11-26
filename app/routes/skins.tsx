@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -71,7 +72,7 @@ function SkinCard({
       </span>
       {isActive ? (
         <span className="corte-placa absolute top-0 left-0 bg-foreground py-1.5 pr-4 pl-2.5 font-brand text-[10px] tracking-[.1em] text-background uppercase">
-          En uso
+          {t("En uso")}
         </span>
       ) : null}
     </button>
@@ -93,7 +94,7 @@ function SkinUpload({ onAdded }: { onAdded: (id: string) => void }) {
         .add({ name, armStyle: "wide", dataUrl });
       onAdded(skin.id);
     } catch (err) {
-      toast.danger("No se pudo añadir la skin", { description: String(err) });
+      toast.danger(t("No se pudo agregar la skin"), { description: String(err) });
     }
   };
 
@@ -108,7 +109,7 @@ function SkinUpload({ onAdded }: { onAdded: (id: string) => void }) {
       />
       <Button onPress={() => fileInputRef.current?.click()}>
         <PlusIcon />
-        Agregar skin
+        {t("Agregar skin")}
       </Button>
     </>
   );
@@ -138,7 +139,7 @@ function SkinEditor({
       .update(skin.id, data)
       .catch((err) => {
         console.error(err);
-        toast.danger("No se pudo guardar la skin");
+        toast.danger(t("No se pudo guardar la skin"));
       });
 
   const saveName = () => {
@@ -153,16 +154,16 @@ function SkinEditor({
     setApplying(false);
     if (res.ok) {
       useSkinStore.getState().setActive(skin.id);
-      toast.success("Skin aplicada a tu cuenta de Microsoft");
+      toast.success(t("Skin aplicada a tu cuenta de Microsoft"));
     } else
-      toast.danger("No se pudo aplicar la skin", { description: res.error });
+      toast.danger(t("No se pudo aplicar la skin"), { description: res.error });
   };
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-1.5">
         <TextField
-          aria-label="Nombre de la skin"
+          aria-label={t("Nombre de la skin")}
           value={name}
           onChange={setName}
           className="min-w-0 flex-1"
@@ -178,7 +179,7 @@ function SkinEditor({
         <Button
           variant="tertiary"
           isIconOnly
-          aria-label={`Eliminar ${skin.name}`}
+          aria-label={t("Eliminar {name}", { name: skin.name })}
           className="text-muted hover:text-danger-soft-foreground"
           onPress={deleteDialog.open}
         >
@@ -186,7 +187,7 @@ function SkinEditor({
         </Button>
       </div>
       <ToggleButtonGroup
-        aria-label="Brazos"
+        aria-label={t("Brazos")}
         selectionMode="single"
         disallowEmptySelection
         fullWidth
@@ -197,7 +198,7 @@ function SkinEditor({
         }}
       >
         <ToggleButton id="wide" className="min-w-0 flex-1 px-2">
-          Clásica
+          {t("Clásica")}
         </ToggleButton>
         <ToggleButton id="slim" className="min-w-0 flex-1 px-2">
           Slim
@@ -205,30 +206,36 @@ function SkinEditor({
       </ToggleButtonGroup>
       <Button
         fullWidth
-        className="button--marca mt-1.5 h-12"
+        className="button--marca h-12"
         isDisabled={!isMicrosoft}
         isPending={applying}
         onPress={() => void apply()}
       >
-        {applying ? "Aplicando…" : isActive ? "Volver a aplicar" : "Usar esta skin"}
+        {applying
+          ? t("Aplicando…")
+          : isActive
+            ? t("Volver a aplicar")
+            : t("Usar esta skin")}
       </Button>
       {isMicrosoft ? null : (
         <p className="pt-1 text-xs text-pretty text-muted">
-          Solo las cuentas de Microsoft pueden cambiar su skin. Podés guardar
-          skins acá y aplicarlas cuando entres con una.
+          {t(
+            "Solo las cuentas de Microsoft pueden cambiar su skin. Puedes guardar skins aquí y aplicarlas cuando entres con una.",
+          )}
         </p>
       )}
       <ConfirmDialog
         state={deleteDialog}
-        title={`¿Eliminar ${skin.name}?`}
-        confirm="Eliminar skin"
+        title={t("¿Eliminar {name}?", { name: skin.name })}
+        confirm={t("Eliminar skin")}
         onConfirm={() => {
           onRemoved();
           void useSkinStore.getState().remove(skin.id);
         }}
       >
-        Se borra de tu biblioteca. Si la estás usando en tu cuenta, ahí no
-        cambia nada.
+        {t(
+          "Se borra de tu biblioteca. Si la estás usando en tu cuenta, ahí no cambia nada.",
+        )}
       </ConfirmDialog>
     </div>
   );
@@ -266,27 +273,27 @@ export default function Skins() {
 
   if (!account) {
     return (
-      <main className="flex flex-1">
+      <main className="screen-in flex flex-1">
         <EmptyState
-          title="Iniciá sesión para ver tus skins"
+          title={t("Inicia sesión para ver tus skins")}
           action={
             <Button
               onPress={() => window.dispatchEvent(new Event("open-main-menu"))}
             >
-              Iniciar sesión
+              {t("Iniciar sesión")}
             </Button>
           }
         >
-          Cada cuenta guarda su propia biblioteca de skins.
+          {t("Cada cuenta guarda su propia biblioteca de skins.")}
         </EmptyState>
       </main>
     );
   }
 
   return (
-    <main className="flex min-w-0 flex-1">
+    <main className="pieces flex min-w-0 flex-1">
       <section
-        aria-label="Vista previa"
+        aria-label={t("Vista previa")}
         className="relative isolate flex w-[clamp(16rem,30vw,22rem)] shrink-0 flex-col overflow-hidden bg-surface"
       >
         <IsoGrid className="absolute inset-0 -z-10 text-white/[.05]" />
@@ -311,32 +318,33 @@ export default function Skins() {
           ) : (
             <p className="text-sm text-pretty text-muted">
               {skins.length > 0
-                ? "Elegí una skin para editarla o usarla."
+                ? t("Elige una skin para editarla o usarla.")
                 : account.type === "microsoft"
-                  ? `Así se ve ${account.minecraft.name} ahora.`
-                  : "Agregá una skin para verla acá."}
+                  ? t("Así se ve {name} ahora.", { name: account.minecraft.name })
+                  : t("Agrega una skin para verla aquí.")}
             </p>
           )}
         </div>
       </section>
 
       <section
-        aria-label="Biblioteca de skins"
+        aria-label={t("Biblioteca de skins")}
         className="flex min-w-0 flex-1 flex-col"
       >
         <PageHeader
           title="Skins"
-          detail={`Biblioteca de ${account.minecraft.name}`}
+          detail={t("Biblioteca de {name}", { name: account.minecraft.name })}
         >
           <SkinUpload onAdded={setSelectedId} />
         </PageHeader>
         {skins.length === 0 ? (
-          <EmptyState title="No hay skins guardadas">
-            Agregá un archivo PNG de 64×64 y lo tenés a mano para cambiarla
-            cuando quieras.
+          <EmptyState title={t("No hay skins guardadas")}>
+            {t(
+              "Agrega un archivo PNG de 64×64 y tenlo a mano para cambiarla cuando quieras.",
+            )}
           </EmptyState>
         ) : (
-          <ul className="grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
+          <ul className="pieces grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
             {skins.map((s) => (
               <li key={s.id}>
                 <SkinCard

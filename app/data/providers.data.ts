@@ -19,3 +19,10 @@ export type ProviderId = (typeof PROVIDERS_LIST)[number]["id"];
 export const PROVIDERS: Map<ProviderId, Provider> = new Map(
   PROVIDERS_LIST.map((p) => [p.id, p]),
 );
+
+/**
+ * El selector de proveedor está oculto: cada estudio tiene su propio launcher.
+ * Con `false` se usa siempre el primero de la lista y se ignora el guardado.
+ * Volver a `true` alcanza para mostrarlo otra vez en Ajustes.
+ */
+export const PROVIDER_PICKER = false;

@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -60,7 +61,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch (e) {
       console.error(e);
-      toast.danger("Ocurrió un error durante el inicio de sesión", {
+      toast.danger(t("No se pudo iniciar sesión"), {
         description: String(e),
       });
     }
@@ -142,14 +143,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ deviceCodeData: null });
         const payload = event.payload;
         if (payload.error) {
-          toast.danger("Ocurrió un error durante el inicio de sesión", {
+          toast.danger(t("No se pudo iniciar sesión"), {
             description: payload.error,
           });
           return;
         }
         if (!payload.ok || !payload.data) {
-          toast.danger("Inicio de sesión fallido", {
-            description: "No se recibieron datos de la cuenta",
+          toast.danger(t("No se pudo iniciar sesión"), {
+            description: t("No llegaron los datos de la cuenta."),
           });
           return;
         }
@@ -165,10 +166,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     );
 
     const steps: Record<string, string> = {
-      xbl: "Autenticando con Xbox Live...",
-      xsts: "Verificando cuenta Xbox...",
-      mc_login: "Iniciando sesión en Minecraft...",
-      profile: "Obteniendo perfil...",
+      xbl: t("Autenticando con Xbox Live…"),
+      xsts: t("Verificando la cuenta de Xbox…"),
+      mc_login: t("Iniciando sesión en Minecraft…"),
+      profile: t("Obteniendo el perfil…"),
     };
     listen<{ step: string }>("login_progress", ({ payload }) => {
       const msg = steps[payload.step] ?? payload.step;

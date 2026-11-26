@@ -129,6 +129,8 @@ interface InstalledInstance {
   memory_max?: string | null;
   created_at?: string | null; // RFC 3339
   last_played?: string | null; // RFC 3339
+  /** Segundos con el juego abierto (solo desde que se mide). */
+  play_time_secs?: number;
 }
 
 interface Provider {

@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useNavigate } from "react-router";
 import { Button } from "@heroui/react";
 import { EmptyState } from "~/components/brand";
@@ -5,13 +6,15 @@ import { EmptyState } from "~/components/brand";
 export default function NotFound() {
   const navigate = useNavigate();
   return (
-    <main className="flex flex-1">
+    <main className="screen-in flex flex-1">
       <EmptyState
         error
-        title="Acá no hay nada"
-        action={<Button onPress={() => navigate("/")}>Volver al inicio</Button>}
+        title={t("Aquí no hay nada")}
+        action={
+          <Button onPress={() => navigate("/")}>{t("Volver al inicio")}</Button>
+        }
       >
-        La pantalla que buscás no existe.
+        {t("La pantalla que buscas no existe.")}
       </EmptyState>
     </main>
   );

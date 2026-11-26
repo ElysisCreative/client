@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import type { ReactNode } from "react";
 import { cn, NumberField, Slider, Switch } from "@heroui/react";
 import { formatMb } from "~/utils/memory";
@@ -74,16 +75,23 @@ export function SwitchRow({
   label,
   description,
   isSelected,
+  isDisabled,
   onChange,
 }: {
   label: string;
   description?: string;
   isSelected: boolean;
+  isDisabled?: boolean;
   onChange: (selected: boolean) => void;
 }) {
   return (
     <SettingRow label={label} description={description}>
-      <Switch aria-label={label} isSelected={isSelected} onChange={onChange}>
+      <Switch
+        aria-label={label}
+        isSelected={isSelected}
+        isDisabled={isDisabled}
+        onChange={onChange}
+      >
         <Switch.Content>
           <Switch.Control>
             <Switch.Thumb />
@@ -164,23 +172,26 @@ export function GameSettingsRows({
   return (
     <>
       <SwitchRow
-        label="Pantalla completa"
-        description="Ignora la resolución al iniciar."
+        label={t("Pantalla completa")}
+        description={t("Ignora la resolución al iniciar.")}
         isSelected={value.fullscreen}
         onChange={(fullscreen) => onChange({ fullscreen })}
       />
-      <SettingRow label="Resolución" description="Ancho × alto, en píxeles.">
+      <SettingRow
+        label={t("Resolución")}
+        description={t("Ancho × alto, en píxeles.")}
+      >
         <div className="flex items-center gap-2">
-          {dimension("width", "Ancho", 640, 1)}
+          {dimension("width", t("Ancho"), 640, 1)}
           <span className="text-muted">×</span>
-          {dimension("height", "Alto", 480, 1)}
+          {dimension("height", t("Alto"), 480, 1)}
         </div>
       </SettingRow>
       <SettingRow
         stacked
         label={
           <span className="flex justify-between gap-4">
-            Memoria
+            {t("Memoria")}
             <span className="tabular-nums">
               {formatMb(value.memoryMin)} – {formatMb(value.memoryMax)}
             </span>
@@ -188,12 +199,14 @@ export function GameSettingsRows({
         }
         description={
           systemRamMb
-            ? `Mínimo y máximo que puede usar el juego. Tu equipo tiene ${formatMb(systemRamMb)}.`
-            : "Mínimo y máximo que puede usar el juego."
+            ? t("Mínimo y máximo que puede usar el juego. Tu equipo tiene {total}.", {
+                total: formatMb(systemRamMb),
+              })
+            : t("Mínimo y máximo que puede usar el juego.")
         }
       >
         <Slider
-          aria-label="Memoria mínima y máxima"
+          aria-label={t("Memoria mínima y máxima")}
           minValue={512}
           maxValue={systemRamMb || 8192}
           step={256}

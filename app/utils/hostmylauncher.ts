@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import {
   createClient,
   type BridgeError,
@@ -78,24 +79,24 @@ export function isBridgeError(error: unknown): error is BridgeError {
 
 /** Spanish message for a bridge error, ready for a toast. */
 export function bridgeErrorMessage(error: unknown): string {
-  if (!isBridgeError(error)) return "Error inesperado.";
+  if (!isBridgeError(error)) return t("Error inesperado.");
   switch (error.code) {
     case "not_found":
-      return "No se encontró la instancia.";
+      return t("No se encontró la instancia.");
     case "unauthorized":
-      return "El código de acceso no es válido para esta instancia.";
+      return t("El código de acceso no es válido para esta instancia.");
     case "network":
-      return "No se pudo conectar. Revisá tu conexión y volvé a intentar.";
+      return t("No se pudo conectar. Revisa tu conexión y vuelve a intentarlo.");
     case "operation_conflict":
-      return "La instancia está en uso. Esperá a que termine y volvé a intentar.";
+      return t("La instancia está en uso. Espera a que termine y vuelve a intentarlo.");
     case "filesystem":
-      return "No se pudieron escribir los archivos de la instancia.";
+      return t("No se pudieron escribir los archivos de la instancia.");
     case "api":
       return error.context?.httpStatus === 429
-        ? "Demasiados intentos. Esperá un minuto y volvé a intentar."
-        : "El servidor no pudo responder. Volvé a intentar más tarde.";
+        ? t("Demasiados intentos. Espera un minuto y vuelve a intentarlo.")
+        : t("El servidor no pudo responder. Vuelve a intentarlo más tarde.");
     default:
-      return "Error inesperado durante la operación.";
+      return t("Error inesperado durante la operación.");
   }
 }
 

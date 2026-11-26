@@ -1,13 +1,15 @@
+import { t } from "~/i18n";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, Input, Label, Modal, TextField, toast } from "@heroui/react";
 import { useInstanceStore, resolveCode } from "~/stores/instanceStore";
 import { resolveInstanceCode } from "~/utils/instanceCodeRequest";
+import { useLaunchTarget } from "~/stores/launchTargetStore";
 import { bridgeErrorMessage } from "~/utils/hostmylauncher";
 
 /**
  * Código de acceso a una instancia. Se abre con dos eventos: `open-instance-code`
- * (agregar una instancia oculta) y `request-instance-code` (una instalación en
+ * (agregar una instancia oculta: se suma al carrusel de Inicio y queda elegida) y `request-instance-code` (una instalación en
  * curso lo necesita para seguir).
  */
 export default function CodeModal() {
@@ -57,17 +59,21 @@ export default function CodeModal() {
       // resolveCode also saves the code for this instance's installs.
       const instance = await resolveCode(value);
       if (!instance) {
-        toast.danger("Código incorrecto", {
-          description: "El código no coincide con ninguna instancia.",
+        toast.danger(t("Código incorrecto"), {
+          description: t("El código no coincide con ninguna instancia."),
         });
         return;
       }
+      // Se suma al carrusel de Inicio y queda elegida (también para JUGAR).
       useInstanceStore.getState().addRemote(instance);
+      useLaunchTarget.getState().select(instance.id);
       setIsOpen(false);
-      navigate(`/instance/${instance.id}`);
+      navigate("/");
+      // Si Inicio ya estaba abierto con un filtro, la instancia quedaría oculta.
+      window.dispatchEvent(new CustomEvent("show-instance", { detail: instance.id }));
     } catch (err) {
       console.error(err);
-      toast.danger("No se pudo comprobar el código", {
+      toast.danger(t("No se pudo comprobar el código"), {
         description: bridgeErrorMessage(err),
       });
     } finally {
@@ -81,16 +87,16 @@ export default function CodeModal() {
         <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
-            <Modal.Heading>Código de acceso</Modal.Heading>
+            <Modal.Heading>{t("Código de acceso")}</Modal.Heading>
           </Modal.Header>
           <Modal.Body>
             <p>
               {isLaunchRequest
-                ? "Esta instancia es privada. Ingresá el código para instalarla."
-                : "Ingresá el código que te pasaron para ver una instancia privada."}
+                ? t("Esta instancia es privada. Ingresa el código para instalarla.")
+                : t("Ingresa el código que te pasaron para ver una instancia privada.")}
             </p>
             <TextField className="mt-4" value={code} onChange={setCode}>
-              <Label className="sr-only">Código</Label>
+              <Label className="sr-only">{t("Código")}</Label>
               <Input
                 type="password"
                 placeholder="••••••••"
@@ -104,14 +110,14 @@ export default function CodeModal() {
           </Modal.Body>
           <Modal.Footer>
             <Button slot="close" variant="ghost">
-              Cancelar
+              {t("Cancelar")}
             </Button>
             <Button
               isPending={checking}
               isDisabled={!code.trim()}
               onPress={() => void submit()}
             >
-              Continuar
+              {t("Continuar")}
             </Button>
           </Modal.Footer>
         </Modal.Dialog>

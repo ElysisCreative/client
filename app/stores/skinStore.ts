@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuthStore } from "./authStore";
@@ -178,14 +179,14 @@ export const useSkinStore = create<SkinStore>((set, get) => ({
 
   applyToMicrosoft: async (id) => {
     const skin = get().skins.find((s) => s.id === id);
-    if (!skin) return { ok: false, error: "Skin no encontrada" };
+    if (!skin) return { ok: false, error: t("Skin no encontrada") };
 
     const account = useAuthStore.getState().getSelected();
     const accessToken = account?.minecraft?.access_token;
     if (!account || account.type !== "microsoft" || !accessToken) {
       return {
         ok: false,
-        error: "Necesitas una cuenta de Microsoft para cambiar la skin",
+        error: t("Necesitas una cuenta de Microsoft para cambiar la skin"),
       };
     }
 

@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import type { ReactNode } from "react";
 import { AlertDialog, Button, type UseOverlayStateReturn } from "@heroui/react";
 
@@ -6,7 +7,7 @@ export default function ConfirmDialog({
   state,
   title,
   children,
-  confirm = "Eliminar",
+  confirm = t("Eliminar"),
   onConfirm,
 }: {
   state: UseOverlayStateReturn;
@@ -25,7 +26,7 @@ export default function ConfirmDialog({
           <AlertDialog.Body>{children}</AlertDialog.Body>
           <AlertDialog.Footer>
             <Button slot="close" variant="ghost">
-              Cancelar
+              {t("Cancelar")}
             </Button>
             <Button
               variant="danger"

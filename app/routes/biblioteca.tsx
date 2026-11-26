@@ -1,3 +1,4 @@
+import { plural, t } from "~/i18n";
 import { useDeferredValue, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -19,6 +20,7 @@ import InstanceAction from "~/components/InstanceAction";
 import InstanceMedia from "~/components/InstanceMedia";
 import {
   formatLastPlayed,
+  formatPlayTime,
   loaderLabel,
   STATUS_LABELS,
   useActivity,
@@ -41,7 +43,7 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
   const openFolder = () =>
     invoke("open_instance_folder", { id: instance.id }).catch((err) => {
       console.error(err);
-      toast.danger("No se pudo abrir la carpeta");
+      toast.danger(t("No se pudo abrir la carpeta"));
     });
 
   return (
@@ -63,6 +65,9 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
           </span>
           <span className="mt-1 block truncate text-sm text-muted">
             {loaderLabel(instance.loader_type)} {instance.minecraft_version}
+            {instance.play_time_secs
+              ? ` · ${formatPlayTime(instance.play_time_secs)}`
+              : null}
           </span>
         </span>
         <span className="flex w-52 shrink-0 items-center gap-2 text-sm text-muted max-[60rem]:hidden">
@@ -89,7 +94,7 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
         <Button
           variant="ghost"
           isIconOnly
-          aria-label={`Más acciones para ${instance.title}`}
+          aria-label={t("Más acciones para {title}", { title: instance.title })}
         >
           <EllipsisVerticalIcon />
         </Button>
@@ -99,10 +104,10 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
               id="manage"
               onAction={() => navigate(`/instance/${instance.id}`)}
             >
-              <Label>Administrar</Label>
+              <Label>{t("Administrar")}</Label>
             </Dropdown.Item>
             <Dropdown.Item id="folder" onAction={() => void openFolder()}>
-              <Label>Abrir carpeta</Label>
+              <Label>{t("Abrir carpeta")}</Label>
             </Dropdown.Item>
             <Dropdown.Item
               id="verify"
@@ -113,26 +118,27 @@ function InstanceRow({ instance }: { instance: InstalledInstance }) {
                   .checkAndOnlyInstall("instance", instance.id)
               }
             >
-              <Label>Verificar archivos</Label>
+              <Label>{t("Verificar archivos")}</Label>
             </Dropdown.Item>
             <Dropdown.Item
               id="remove"
               variant="danger"
               onAction={deleteDialog.open}
             >
-              <Label>Eliminar</Label>
+              <Label>{t("Eliminar")}</Label>
             </Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
       <ConfirmDialog
         state={deleteDialog}
-        title={`¿Eliminar ${instance.title}?`}
-        confirm="Eliminar instancia"
+        title={t("¿Eliminar {title}?", { title: instance.title })}
+        confirm={t("Eliminar instancia")}
         onConfirm={() => void useInstanceStore.getState().remove(instance.id)}
       >
-        Se borran del disco la instancia y todos sus datos, incluidos los mundos.
-        Esta acción no se puede deshacer.
+        {t(
+          "Se borran del disco la instancia y todos sus datos, incluidos los mundos. Esta acción no se puede deshacer.",
+        )}
       </ConfirmDialog>
     </div>
   );
@@ -159,30 +165,30 @@ export default function Biblioteca() {
   const openCode = () => window.dispatchEvent(new Event("open-instance-code"));
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main className="pieces flex min-w-0 flex-1 flex-col">
       <PageHeader
-        title="Biblioteca"
+        title={t("Biblioteca")}
         detail={
           installed.size > 0
-            ? `${installed.size} ${installed.size === 1 ? "instalada" : "instaladas"}`
+            ? plural(installed.size, "{count} instalada", "{count} instaladas")
             : undefined
         }
       >
         {installed.size >= SEARCH_FROM ? (
           <TextField
-            aria-label="Buscar en la biblioteca"
+            aria-label={t("Buscar en la biblioteca")}
             value={query}
             onChange={setQuery}
             className="relative w-56"
           >
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted" />
-            <Input placeholder="Buscar" className="w-full pl-9" />
+            <Input placeholder={t("Buscar")} className="w-full pl-9" />
           </TextField>
         ) : null}
         {installed.size > 0 ? (
           <Button variant="tertiary" onPress={openCode}>
             <KeyRoundIcon />
-            Ingresar código
+            {t("Ingresar código")}
           </Button>
         ) : null}
       </PageHeader>
@@ -190,27 +196,28 @@ export default function Biblioteca() {
       {installed.size === 0 ? (
         loading ? null : (
           <EmptyState
-            title="Todavía no instalaste nada"
+            title={t("Todavía no instalaste nada")}
             action={
               <>
-                <Button onPress={() => navigate("/")}>Ver la cartelera</Button>
+                <Button onPress={() => navigate("/")}>{t("Ver las instancias")}</Button>
                 <Button variant="tertiary" onPress={openCode}>
                   <KeyRoundIcon />
-                  Ingresar código
+                  {t("Ingresar código")}
                 </Button>
               </>
             }
           >
-            Elegí una instancia de la cartelera. Cuando la instales, la jugás y
-            la administrás desde acá.
+            {t(
+              "Elige una instancia en Inicio. Cuando la instales, podrás jugarla y administrarla desde aquí.",
+            )}
           </EmptyState>
         )
       ) : list.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">
-          No hay resultados para “{query.trim()}”.
+          {t("No hay resultados para “{query}”.", { query: query.trim() })}
         </p>
       ) : (
-        <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
+        <ul className="pieces flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-8 pb-8 max-[60rem]:px-5">
           {list.map((instance) => (
             <li key={instance.id}>
               <InstanceRow instance={instance} />
