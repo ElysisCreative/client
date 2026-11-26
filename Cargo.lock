@@ -1518,6 +1518,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs4"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8640e34b88f7652208ce9e88b1a37a2ae95227d84abec377ccd3c5cfeb141ed4"
+dependencies = [
+ "rustix",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2015,8 +2025,9 @@ dependencies = [
 [[package]]
 name = "hostmylauncher"
 version = "0.1.0"
-source = "git+https://github.com/HostMyLauncher/hostmylauncher-rs?rev=61058fd995e356e9472cdcda9170ca9bde2e30b4#61058fd995e356e9472cdcda9170ca9bde2e30b4"
+source = "git+https://github.com/HostMyLauncher/hostmylauncher-rs?rev=3df87cc71d7af5e5d392d7906eb5f101fb652b1d#3df87cc71d7af5e5d392d7906eb5f101fb652b1d"
 dependencies = [
+ "fs4",
  "futures",
  "hex",
  "reqwest 0.12.28",
@@ -2036,10 +2047,11 @@ dependencies = [
 [[package]]
 name = "hostmylauncher-tauri"
 version = "0.1.0"
-source = "git+https://github.com/HostMyLauncher/hostmylauncher-tauri?rev=0028b8974b14a69b889da4636ceef671a83039dc#0028b8974b14a69b889da4636ceef671a83039dc"
+source = "git+https://github.com/HostMyLauncher/hostmylauncher-tauri?rev=842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753#842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753"
 dependencies = [
  "futures-util",
  "hostmylauncher",
+ "log",
  "serde",
  "serde_json",
  "tauri",
