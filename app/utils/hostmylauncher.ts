@@ -47,7 +47,26 @@ export const instanceCodes = {
     `instance-code:${launcherId}:${instanceId}`,
   get(launcherId: string, instanceId: string): string | null {
     try {
-      return localStorage.getItem(this.key(launcherId, instanceId));
+      const code = localStorage.getItem(this.key(launcherId, instanceId));
+      if (code !== null) return code;
+      // Instance IDs are unique across HostMyLauncher: a code saved under a
+      // launcher this client no longer knows (renamed by the provider) moves
+      // to the current one instead of being asked again.
+      const suffix = `:${instanceId}`;
+      const orphan = Object.keys(localStorage).find(
+        (key) =>
+          key.startsWith("instance-code:") &&
+          key.endsWith(suffix) &&
+          !PROVIDER_IDS.includes(
+            key.slice("instance-code:".length, -suffix.length) as ProviderId,
+          ),
+      );
+      if (!orphan) return null;
+      const moved = localStorage.getItem(orphan);
+      localStorage.removeItem(orphan);
+      if (moved !== null)
+        localStorage.setItem(this.key(launcherId, instanceId), moved);
+      return moved;
     } catch {
       return null;
     }

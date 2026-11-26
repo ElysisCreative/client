@@ -18,6 +18,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useInstanceStore } from "~/stores/instanceStore";
+import { PROVIDERS, type ProviderId } from "~/data/providers.data";
 import { getFeatured, useLaunchTarget } from "~/stores/launchTargetStore";
 import { ActiveMark, Chevron, EmptyState } from "~/components/brand";
 import Isotipo from "~/components/icons/Isotipo";
@@ -385,7 +386,10 @@ export default function Home() {
       .filter(
         (local) =>
           !listed.has(local.id) &&
-          (!local.launcher_id || local.launcher_id === provider),
+          // Sin proveedor, o con uno que ya no existe (renombrado): del actual.
+          (!local.launcher_id ||
+            local.launcher_id === provider ||
+            !PROVIDERS.has(local.launcher_id as ProviderId)),
       )
       .map((local) => installedAsInstance(local, provider));
     return extra.length ? [...remote, ...extra] : remote;

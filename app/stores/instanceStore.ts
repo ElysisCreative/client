@@ -335,9 +335,17 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         }
       }
 
-      const launcherId = instance.launcher_id;
+      let launcherId = instance.launcher_id;
       if (!launcherId) {
         return failed(t("Vuelve a instalar la instancia desde Inicio."));
+      }
+      // Saved under a provider this client no longer knows (renamed): the
+      // pre-launch sync adopts the current one (create_instance rewrites the
+      // stored ID), so the repair below asks the provider with the right ID.
+      if (!PROVIDERS.has(launcherId as ProviderId)) {
+        const { instance: adopted } = await get().install(id, { launching: true });
+        if (!adopted) return false;
+        launcherId = get().installed.get(id)?.launcher_id ?? adopted.provider;
       }
       try {
         // Repair checks every file against the provider and restores what differs.
@@ -533,7 +541,10 @@ async function resolveOffCatalog(providerId: ProviderId, generation: number) {
   const listed = new Set(remote.map((i) => i.id));
   for (const local of installed.values()) {
     if (listed.has(local.id)) continue;
-    if (local.launcher_id && local.launcher_id !== providerId) continue;
+    // Of another known provider: not ours. Unknown (renamed): ours.
+    const owner = local.launcher_id;
+    if (owner && owner !== providerId && PROVIDERS.has(owner as ProviderId))
+      continue;
     try {
       const instance = await getRemoteInstance(local.id);
       if (generation !== reloadGeneration) return;

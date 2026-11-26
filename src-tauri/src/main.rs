@@ -213,7 +213,7 @@ fn main() {
 
 /// HostMyLauncher providers this launcher shows. Keep in sync with
 /// `app/data/providers.data.ts`.
-const PROVIDERS: [&str; 2] = ["crysis-launcher", "ban-game-launcher"];
+const PROVIDERS: [&str; 2] = ["elysis-creative", "ban-game-launcher"];
 
 /// Provider API + file operations for the frontend (`@hostmylauncher/tauri`).
 /// The bridge keeps no list of installations: it asks `AppState::locator`.
