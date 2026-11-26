@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getPreference } from "./preferences";
 
 /** WebGL drawn by the CPU (or no WebGL at all). WebKit hides its renderer. */
 function hasSoftwareWebGL(): boolean {
@@ -12,15 +13,33 @@ function hasSoftwareWebGL(): boolean {
   );
 }
 
+let withoutGpu = false;
+let resolveReady: (lite: boolean) => void = () => {};
+
+/** Resolves once the GPU check is done: `true` when motion is lite. */
+export const motionReady = new Promise<boolean>((resolve) => {
+  resolveReady = resolve;
+});
+
 /**
- * Without a GPU, marks `<html data-motion="lite">`: the `full-motion:` variant
- * (app.css) stops applying, so sweeps and zooms stay off. Small feedback
- * (progress bars, spinners, color changes) keeps working.
+ * Lite motion (`<html data-motion="lite">`) turns the `full-motion:` variant
+ * off (app.css): sweeps and zooms stay still while small feedback (progress
+ * bars, spinners, color changes) keeps working. "Reducir animaciones" also
+ * sets `data-reduce-motion`, which stops every animation and transition.
  */
+export function applyMotion() {
+  const reduce = getPreference("reduceMotion");
+  const root = document.documentElement;
+  root.toggleAttribute("data-reduce-motion", reduce);
+  if (withoutGpu || reduce) root.setAttribute("data-motion", "lite");
+  else root.removeAttribute("data-motion");
+}
+
 export async function initMotion() {
   const accelerated = await invoke<boolean>("has_hardware_acceleration").catch(
     () => true,
   );
-  if (!accelerated || hasSoftwareWebGL())
-    document.documentElement.setAttribute("data-motion", "lite");
+  withoutGpu = !accelerated || hasSoftwareWebGL();
+  applyMotion();
+  resolveReady(document.documentElement.dataset.motion === "lite");
 }

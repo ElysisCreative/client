@@ -7,13 +7,15 @@ import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
 import { useElysisSessionStore } from "./stores/elysisSessionStore";
 import { useActivityStore } from "./stores/activityStore";
-import ActivityBar from "./components/ActivityBar";
 import CodeModal from "./components/CodeModal";
 import DeviceCodeModal from "./components/DeviceCodeModal";
 import FirstTimeModal from "./components/FirstTimeModal";
+import LaunchBar from "./components/LaunchBar";
+import Intro from "./components/intro/Intro";
 import TopBar from "./components/TopBar";
 import { UpdateProvider } from "./context/updateContext";
 import { initMotion } from "./utils/motion";
+import { applyWindowFrame } from "./components/WindowControls";
 
 export default function Layout() {
   const provider = useInstanceStore((state) => state.provider);
@@ -31,6 +33,7 @@ export default function Layout() {
     useInstanceStore.getState().init();
     useActivityStore.getState().init();
     void initMotion();
+    applyWindowFrame();
 
     window.addEventListener("contextmenu", preventContextMenu);
     return () => {
@@ -64,11 +67,15 @@ export default function Layout() {
   return (
     <UpdateProvider>
       <Toast.Provider placement="top end" maxVisibleToasts={5} />
-      <TopBar />
-      <div className="flex min-h-0 flex-1">
-        <Outlet />
+      {/* Las pantallas pueden pintar su portada detrás de las dos barras. */}
+      <div className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">
+        <TopBar />
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <Outlet />
+        </div>
+        <LaunchBar />
       </div>
-      <ActivityBar />
+      <Intro />
       <CodeModal />
       <DeviceCodeModal />
       <FirstTimeModal />

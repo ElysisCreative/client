@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import type { OperationSnapshot } from "@hostmylauncher/tauri";
@@ -69,17 +70,17 @@ function operationActivity(
     ? Math.floor((counts.current / counts.total) * 100)
     : 0;
   if (snapshot.kind === "verify" || stage === "verify") {
-    return { label: "Verificando instancia", value: 0, indeterminate: true };
+    return { label: t("Verificando instancia"), value: 0, indeterminate: true };
   }
   if (!stage || stage === "fetching_files") {
-    return { label: "Preparando instancia", value: 0, indeterminate: true };
+    return { label: t("Preparando instancia"), value: 0, indeterminate: true };
   }
   const label =
     stage === "extract"
-      ? "Extrayendo instancia"
+      ? t("Extrayendo instancia")
       : snapshot.kind === "repair"
-        ? "Reparando instancia"
-        : "Descargando instancia";
+        ? t("Reparando instancia")
+        : t("Descargando instancia");
   const downloading = state.bytes && state.bytes.current < state.bytes.total;
   return {
     label,
@@ -97,15 +98,17 @@ function minecraftActivity(payload: ProgressPayload): Activity {
     data,
   } = payload;
   const subject = data?.kind?.startsWith("java") ? "Java" : "Minecraft";
-  const verb = {
-    download: "Descargando",
-    extract: "Extrayendo",
-    check: "Verificando",
-    patch: "Parcheando",
+  const label = {
+    download: "Descargando {subject}",
+    extract: "Extrayendo {subject}",
+    check: "Verificando {subject}",
+    patch: "Parcheando {subject}",
   }[method];
-  const version = data?.mcVersion ? `Versión ${data.mcVersion}` : "";
+  const version = data?.mcVersion
+    ? t("Versión {version}", { version: data.mcVersion })
+    : "";
   return {
-    label: `${verb} ${subject}`,
+    label: t(label, { subject }),
     detail: [version, data?.kind].filter(Boolean).join(" · "),
     value: total ? Math.floor((current / total) * 100) : 0,
     indeterminate,
@@ -121,9 +124,24 @@ export function formatSpeed(bps: number): string {
 let initialized = false;
 
 export const useActivityStore = create<ActivityStore>((set, get) => {
+  // Progress arrives far faster than anyone can read it (one event per file,
+  // and the speed changes on every one). Each store update re-renders the
+  // launch bar, so updates are batched: at most one every FLUSH_MS.
+  const FLUSH_MS = 100;
+  const pending = new Map<string, Activity>();
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    flushTimer = null;
+    if (!pending.size) return;
+    const activities = new Map(get().activities);
+    pending.forEach((activity, id) => activities.set(id, activity));
+    pending.clear();
+    set({ activities });
+  };
+  /** The newest known activity, including what hasn't been flushed yet. */
+  const latest = (id: string) => pending.get(id) ?? get().activities.get(id);
   const put = (id: string, next: Activity) => {
-    const prev = get().activities.get(id);
-    // Progress events arrive much faster than the bar can visibly move.
+    const prev = latest(id);
     if (
       prev &&
       prev.label === next.label &&
@@ -133,9 +151,12 @@ export const useActivityStore = create<ActivityStore>((set, get) => {
       prev.speed === next.speed
     )
       return;
-    set({ activities: new Map(get().activities).set(id, next) });
+    pending.set(id, next);
+    flushTimer ??= setTimeout(flush, FLUSH_MS);
   };
+  // Clearing is immediate: the button must not keep "working" after it ends.
   const clear = (id: string) => {
+    pending.delete(id);
     if (!get().activities.has(id)) return;
     const activities = new Map(get().activities);
     activities.delete(id);
@@ -177,15 +198,11 @@ export const useActivityStore = create<ActivityStore>((set, get) => {
         if (!id) return;
         put(id, {
           ...minecraftActivity(payload),
-          speed:
-            payload.method === "download"
-              ? get().activities.get(id)?.speed
-              : undefined,
+          speed: payload.method === "download" ? latest(id)?.speed : undefined,
         });
       });
       listen<DownloadSpeedPayload>("download-speed", ({ payload }) => {
-        const current =
-          payload.instanceId && get().activities.get(payload.instanceId);
+        const current = payload.instanceId && latest(payload.instanceId);
         if (current) put(payload.instanceId!, { ...current, speed: payload.bps });
       });
       listen<string>("minecraft-done", ({ payload }) => clear(payload));

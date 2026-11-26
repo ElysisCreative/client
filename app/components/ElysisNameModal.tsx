@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -33,7 +34,7 @@ export default function ElysisNameModal({
       await useElysisSessionStore.getState().setMinecraftName(name);
       state.close();
     } catch (e) {
-      toast.danger("No se pudo actualizar el nombre", {
+      toast.danger(t("No se pudo actualizar el nombre"), {
         description: String(e),
       });
     } finally {
@@ -51,7 +52,7 @@ export default function ElysisNameModal({
         <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
-            <Modal.Heading>Nombre en el juego</Modal.Heading>
+            <Modal.Heading>{t("Nombre en el juego")}</Modal.Heading>
           </Modal.Header>
           <Modal.Body>
             <TextField
@@ -61,7 +62,7 @@ export default function ElysisNameModal({
               onChange={setValue}
               isDisabled={saving}
             >
-              <Label>Nombre</Label>
+              <Label>{t("Nombre")}</Label>
               <Input
                 className="w-full"
                 autoFocus
@@ -72,20 +73,21 @@ export default function ElysisNameModal({
             </TextField>
             <p className="mt-4 flex items-start gap-2 text-warning">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-              Cambiar tu nombre genera una identidad distinta en el servidor y
-              puede dejarte fuera de la whitelist de algunos eventos.
+              {t(
+                "Cambiar tu nombre genera una identidad distinta en el servidor y puede dejarte fuera de la whitelist de algunos eventos.",
+              )}
             </p>
           </Modal.Body>
           <Modal.Footer>
             <Button slot="close" variant="ghost" isDisabled={saving}>
-              Cancelar
+              {t("Cancelar")}
             </Button>
             <Button
               isPending={saving}
               isDisabled={name.length < 3 || name === currentName}
               onPress={() => void save()}
             >
-              Guardar nombre
+              {t("Guardar nombre")}
             </Button>
           </Modal.Footer>
         </Modal.Dialog>

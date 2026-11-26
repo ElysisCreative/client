@@ -26,7 +26,7 @@ Elysis Client — launcher de Minecraft como app de escritorio Tauri 2. Frontend
 | Task | Location | Notes |
 | ---- | -------- | ----- |
 | Agregar pantalla/ruta | `app/routes.ts` + `app/routes/` | Registro central, todo dentro de `layout.tsx` |
-| Comando backend nuevo | `src-tauri/src/commands/` + registro en `main.rs` | Sin registro no existe desde el frontend |
+| Comando backend nuevo | `src-tauri/src/commands/` + registro en `main.rs` | Sin registro no existe desde el frontend. `async fn` si toca disco, red, procesos o el llavero: los sincrónicos corren en el hilo principal y congelan la ventana |
 | Lanzar/instalar MC | `src-tauri/src/commands/instance.rs` + `state/instance_manager.rs` | Hotspot, archivo grande |
 | Estado global frontend | `app/stores/` (zustand) | Events de backend → stores vía `listen()` |
 | Proveedores de instancias | `app/data/providers.data.ts` + `PROVIDERS` en `src-tauri/src/main.rs` | Mantener ambas listas iguales; el store filtra por `PROVIDERS` |
@@ -43,7 +43,7 @@ Proyecto <100 archivos de código: ver STRUCTURE + WHERE TO LOOK. Hotspots por t
 ## CONVENTIONS
 
 - Indentación 2 espacios en TS y Rust (`rustfmt.toml`). Rust: `cargo fmt` antes de commitear.
-- UI copy y toasts en español (voz rioplatense: "volvé", "cerrá"). Comentarios de código: mixto EN/ES.
+- UI copy y toasts en español con tú ("vuelve", "cierra"), siempre con `t()` y su traducción en `app/i18n.en.ts`. Comentarios de código: mixto EN/ES.
 - Path alias `~/` → `app/` (tsconfig paths + `resolve.tsconfigPaths` en vite).
 - Tipos de ruta generados: `import type { Route } from "./+types/<route>"` (requiere `react-router typegen`, incluido en `pnpm typecheck`).
 - pnpm como package manager (workspace config presente). Nada de npm/yarn.

@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { cn } from "@heroui/react";
 import { KeyRoundIcon, TriangleAlertIcon, UserRoundIcon } from "lucide-react";
 import { useAuthStore } from "~/stores/authStore";
@@ -27,18 +28,20 @@ export default function InstanceRequirements({
       {needsCode ? (
         <li className="flex items-center gap-2">
           <KeyRoundIcon className="size-4 shrink-0" />
-          Pide un código de acceso
+          {t("Pide un código de acceso")}
         </li>
       ) : null}
       {wrongAccount ? (
         <li className="flex items-center gap-2 text-warning">
           <TriangleAlertIcon className="size-4 shrink-0" />
-          {account.minecraft.name} es offline: esta instancia pide Microsoft
+          {t("{name} es offline: esta instancia pide Microsoft", {
+            name: account.minecraft.name,
+          })}
         </li>
       ) : microsoftOnly ? (
         <li className="flex items-center gap-2">
           <UserRoundIcon className="size-4 shrink-0" />
-          Solo cuentas de Microsoft
+          {t("Solo cuentas de Microsoft")}
         </li>
       ) : null}
     </ul>

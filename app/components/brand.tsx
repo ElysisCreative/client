@@ -12,6 +12,26 @@ export function WindowMark({ className }: { className?: string }) {
   );
 }
 
+/** Placa trapezoidal que señala la tarjeta elegida. */
+export function ActiveMark({
+  className,
+  style,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg
+      viewBox="0 0 120 14"
+      aria-hidden="true"
+      className={cn("h-1 w-7", className)}
+      style={style}
+    >
+      <path fill="currentColor" d="M0 0 L120 0 L100 14 L20 14 Z" />
+    </svg>
+  );
+}
+
 /** Chevron del isotipo, apuntando a la derecha (o a la izquierda). */
 export function Chevron({
   className,

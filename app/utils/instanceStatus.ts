@@ -1,3 +1,4 @@
+import { dateLocale, t } from "~/i18n";
 import { useActivityStore } from "~/stores/activityStore";
 import { useInstanceStore } from "~/stores/instanceStore";
 
@@ -11,13 +12,13 @@ export type InstanceStatus =
   | "stopping";
 
 export const STATUS_LABELS: Record<InstanceStatus, string> = {
-  available: "Disponible",
-  installed: "Instalada",
-  installing: "Instalando",
-  verifying: "Verificando",
-  launching: "Iniciando",
-  running: "En juego",
-  stopping: "Deteniendo",
+  available: t("Disponible"),
+  installed: t("Instalada"),
+  installing: t("Instalando"),
+  verifying: t("Verificando"),
+  launching: t("Iniciando"),
+  running: t("En juego"),
+  stopping: t("Deteniendo"),
 };
 
 export function useInstanceStatus(id: string): InstanceStatus {
@@ -45,19 +46,35 @@ const LOADER_LABELS: Record<LoaderType, string> = {
 export const loaderLabel = (loader?: LoaderType | "" | null) =>
   loader ? (LOADER_LABELS[loader] ?? loader) : "Vanilla";
 
+/** "3 h 20 min", "45 min"… o nada medido todavía. */
+export function formatPlayTime(secs?: number | null): string {
+  if (!secs) return t("Sin registrar");
+  const minutes = Math.floor(secs / 60);
+  if (minutes < 1) return t("Menos de 1 min");
+  const hours = Math.floor(minutes / 60);
+  if (!hours) return t("{m} min", { m: minutes });
+  // Con muchas horas los minutos ya no aportan.
+  if (hours >= 10) return t("{h} h", { h: hours.toLocaleString(dateLocale) });
+  return minutes % 60
+    ? t("{h} h {m} min", { h: hours, m: minutes % 60 })
+    : t("{h} h", { h: hours });
+}
+
 export function formatLastPlayed(value?: string | null): string {
   const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "Sin jugar todavía";
+  if (!date || Number.isNaN(date.getTime())) return t("Sin jugar todavía");
   const days = Math.floor(
     (new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) /
       86_400_000,
   );
-  if (days === 0) return "Jugada hoy";
-  if (days === 1) return "Jugada ayer";
-  if (days < 7) return `Jugada hace ${days} días`;
-  return `Jugada el ${date.toLocaleDateString("es", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })}`;
+  if (days === 0) return t("Jugada hoy");
+  if (days === 1) return t("Jugada ayer");
+  if (days < 7) return t("Jugada hace {count} días", { count: days });
+  return t("Jugada el {date}", {
+    date: date.toLocaleDateString(dateLocale, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+  });
 }

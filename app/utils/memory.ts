@@ -1,3 +1,4 @@
+import { dateLocale } from "~/i18n";
 /** JVM heap string ("512M", "2G", plain bytes…) to MB. */
 export function mbFromString(
   value: string | null | undefined,
@@ -17,5 +18,5 @@ export function mbFromString(
 /** 4096 → "4 GB", 1536 → "1,5 GB", 512 → "512 MB". */
 export function formatMb(mb: number): string {
   if (mb < 1024) return `${mb} MB`;
-  return `${(mb / 1024).toLocaleString("es", { maximumFractionDigits: 2 })} GB`;
+  return `${(mb / 1024).toLocaleString(dateLocale, { maximumFractionDigits: 2 })} GB`;
 }

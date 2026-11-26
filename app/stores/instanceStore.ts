@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -5,6 +6,7 @@ import { useAuthStore } from "./authStore";
 import { useActivityStore } from "./activityStore";
 import { toast } from "@heroui/react";
 import {
+  PROVIDER_PICKER,
   PROVIDERS_LIST,
   PROVIDERS,
   type ProviderId,
@@ -50,6 +52,7 @@ interface InstanceStore {
 }
 
 const getSavedProvider = (): ProviderId => {
+  if (!PROVIDER_PICKER) return PROVIDERS_LIST[0].id;
   const saved = localStorage.getItem("selectedProvider") as ProviderId;
   if (saved && PROVIDERS.has(saved)) return saved;
   return PROVIDERS_LIST[0].id;
@@ -115,17 +118,17 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
 
     if (!account || (account.type !== "offline" && !accessToken)) {
       const toastOptions = {
-        description: "Elegí una cuenta para continuar.",
+        description: t("Elige una cuenta para continuar."),
         actionProps: {
-          children: "Iniciar sesión",
+          children: t("Iniciar sesión"),
           onPress: () => window.dispatchEvent(new Event("open-main-menu")),
         },
       };
 
       if (loginToastId) {
-        toast.update(loginToastId, "Inicia sesión para jugar", toastOptions);
+        toast.update(loginToastId, t("Inicia sesión para jugar"), toastOptions);
       } else {
-        const id = toast("Inicia sesión para jugar", {
+        const id = toast(t("Inicia sesión para jugar"), {
           ...toastOptions,
           onClose: () => {
             if (loginToastId === id) loginToastId = null;
@@ -143,8 +146,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       if (!instance) return false;
 
       if (account.type === "offline" && !instance.users.noPremium) {
-        toast("Inicia sesión para jugar", {
-          description: "Esta instancia requiere iniciar con Microsoft.",
+        toast(t("Inicia sesión para jugar"), {
+          description: t("Esta instancia pide una cuenta de Microsoft."),
         });
         return false;
       }
@@ -171,10 +174,10 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return true;
     } catch (err) {
       console.error(err);
-      toast.danger("Error de lanzamiento", {
+      toast.danger(t("No se pudo iniciar el juego"), {
         description: errorText(
           err,
-          "Ocurrio un error durante el proceso de lanzamiento",
+          t("Ocurrió un error al iniciar el juego."),
         ),
       });
       return false;
@@ -193,8 +196,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       set({
         pendingStop: get().pendingStop.filter((instanceId) => instanceId !== id),
       });
-      toast.danger("No se pudo detener la instancia", {
-        description: "Cerrá Minecraft manualmente y volvé a intentar.",
+      toast.danger(t("No se pudo detener la instancia"), {
+        description: t("Cierra Minecraft a mano y vuelve a intentarlo."),
       });
       return false;
     }
@@ -202,7 +205,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   install: (id: string) =>
     marked("installing", id, async () => {
       const failed = (description: string) => {
-        toast.danger("No se pudo instalar la instancia", { description });
+        toast.danger(t("No se pudo instalar la instancia"), { description });
         return {};
       };
 
@@ -213,15 +216,15 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         console.error(err);
         return failed(bridgeErrorMessage(err));
       }
-      if (!remote) return failed("No se encontró la instancia.");
+      if (!remote) return failed(t("No se encontró la instancia."));
       const launcherId = remote.provider;
 
       let code = instanceCodes.get(launcherId, id);
       if (remote.locked && !code) {
         code = await requestInstanceCode();
         if (!code) {
-          toast("Código necesario", {
-            description: `Necesitas el codigo para poder jugar ${remote.title}`,
+          toast(t("Código necesario"), {
+            description: t("Necesitas el código para jugar {title}", { title: remote.title }),
           });
           return {};
         }
@@ -232,8 +235,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
           return failed(bridgeErrorMessage(err));
         }
         if (match?.id !== id) {
-          toast.danger("Código incorrecto", {
-            description: `Necesitas el codigo para poder jugar ${remote.title}`,
+          toast.danger(t("Código incorrecto"), {
+            description: t("Necesitas el código para jugar {title}", { title: remote.title }),
           });
           return {};
         }
@@ -260,7 +263,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       } catch (err) {
         console.error(err);
         return failed(
-          errorText(err, "Error inesperado durante el proceso de instalación"),
+          errorText(err, t("Error inesperado durante la instalación.")),
         );
       }
 
@@ -274,7 +277,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
               result.error?.code === "not_found");
           if (badCode) {
             instanceCodes.delete(launcherId, id);
-            return failed("El código de acceso ya no es válido. Ingresalo de nuevo.");
+            return failed(t("El código de acceso ya no es válido. Ingrésalo de nuevo."));
           }
           return failed(bridgeErrorMessage(result.error));
         }
@@ -287,7 +290,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         await invoke("install_minecraft", { instanceId: id, force: false });
       } catch (err) {
         console.error(err);
-        return failed(errorText(err, "No se pudo instalar Minecraft."));
+        return failed(errorText(err, t("No se pudo instalar Minecraft.")));
       }
       return { instance: remote, code };
     }),
@@ -295,34 +298,35 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     marked("verifying", id, async () => {
       const instance = get().installed.get(id);
       if (!instance) {
-        toast("Instancia no instalada", {
-          description:
+        toast(t("Instancia no instalada"), {
+          description: t(
             "Solo se puede verificar o reinstalar una instancia ya instalada.",
+          ),
         });
         return false;
       }
-      const title = instance.title ?? "la instancia";
+      const title = instance.title ?? t("la instancia");
       const failed = (description: string) => {
-        toast.danger(`No se pudo verificar ${title}`, { description });
+        toast.danger(t("No se pudo verificar {title}", { title }), { description });
         return false;
       };
 
       if (scope === "minecraft") {
         try {
           await invoke("install_minecraft", { instanceId: id, force: true });
-          toast.success("Archivos de Minecraft verificados", {
+          toast.success(t("Archivos de Minecraft verificados"), {
             description: title,
           });
           return true;
         } catch (err) {
           console.error(err);
-          return failed(errorText(err, "Error durante la verificación de Minecraft."));
+          return failed(errorText(err, t("Error al verificar Minecraft.")));
         }
       }
 
       const launcherId = instance.launcher_id;
       if (!launcherId) {
-        return failed("Volvé a instalar la instancia desde el inicio.");
+        return failed(t("Vuelve a instalar la instancia desde Inicio."));
       }
       try {
         // Repair checks every file against the provider and restores what differs.
@@ -335,10 +339,10 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         if (result.status === "failed") return failed(bridgeErrorMessage(result.error));
         const repaired =
           result.result?.kind === "repair" ? result.result.repaired : 0;
-        toast.success("Archivos de instancia verificados", {
+        toast.success(t("Archivos de la instancia verificados"), {
           description:
             repaired > 0
-              ? `${title}: se restauraron ${repaired} archivos.`
+              ? t("{title}: se restauraron {count} archivos.", { title, count: repaired })
               : title,
         });
         return true;
@@ -370,8 +374,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         }
         const stopped = await waitFor(() => !get().running.includes(id), 15000);
         if (!stopped) {
-          toast.danger("No se pudo detener la instancia", {
-            description: "Cerrá Minecraft manualmente antes de eliminar.",
+          toast.danger(t("No se pudo detener la instancia"), {
+            description: t("Cierra Minecraft a mano antes de eliminarla."),
           });
           revert();
           return;
@@ -389,8 +393,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       }
     } catch (err) {
       console.error("uninstall_instance failed", err);
-      toast.danger("No se pudo eliminar la instancia", {
-        description: errorText(err, "Reintentá o reiniciá el launcher."),
+      toast.danger(t("No se pudo eliminar la instancia"), {
+        description: errorText(err, t("Vuelve a intentarlo o reinicia el client.")),
       });
       revert();
     }
@@ -426,6 +430,13 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       .then((running) => set({ running }))
       .catch((err) => console.error("get_running_instances failed", err));
 
+    // La instancia cambió en el backend (p. ej. sumó tiempo jugado al cerrarse).
+    listen<InstalledInstance>("instance-updated", (event) => {
+      const updated = event.payload;
+      if (!get().installed.has(updated.id)) return;
+      set({ installed: new Map(get().installed).set(updated.id, updated) });
+    });
+
     listen<string>("minecraft-closed", (event) => {
       const instanceId = event.payload;
       set({
@@ -442,9 +453,11 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         pendingStop: get().pendingStop.filter((s) => s !== instanceId),
       });
       if (wasStopping) return;
-      toast.danger("Instalación corrupta", {
+      toast.danger(t("Instalación dañada"), {
         description:
-          "Minecraft cerró inesperadamente por archivos dañados. Reinstala la instancia para solucionarlo.",
+          t(
+            "Minecraft se cerró por archivos dañados. Reinstala la instancia para solucionarlo.",
+          ),
       });
     });
 
@@ -461,8 +474,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     );
 
     listen("close-blocked", () => {
-      toast("Hay una instalación en curso", {
-        description: "Esperá a que termine para cerrar el launcher.",
+      toast(t("Hay una instalación en curso"), {
+        description: t("Espera a que termine para cerrar el client."),
       });
     });
 
@@ -470,8 +483,11 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       "skip-sugested-ram",
       (event) => {
         const { sugested_ram_mb, total_ram_mb } = event.payload;
-        toast("RAM sugerida no aplicada", {
-          description: `Esta instancia sugiere ${sugested_ram_mb} MB de RAM, pero tu equipo tiene ${total_ram_mb} MB. Se usará la configuración global.`,
+        toast(t("RAM sugerida no aplicada"), {
+          description: t(
+            "Esta instancia sugiere {suggested} MB de RAM, pero tu equipo tiene {total} MB. Se usa la configuración general.",
+            { suggested: sugested_ram_mb, total: total_ram_mb },
+          ),
         });
       },
     );

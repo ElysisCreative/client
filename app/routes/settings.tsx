@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { getVersion } from "@tauri-apps/api/app";
@@ -16,6 +17,14 @@ import {
 } from "~/components/settings";
 import { useUpdate } from "~/context/updateContext";
 import { mbFromString } from "~/utils/memory";
+import { applyMotion } from "~/utils/motion";
+import LanguagePicker from "~/components/LanguagePicker";
+import { applyWindowFrame } from "~/components/WindowControls";
+import {
+  getPreference,
+  setPreference,
+  type Preference,
+} from "~/utils/preferences";
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -23,6 +32,16 @@ export default function Settings() {
   const [config, setConfig] = useState<Config | null>(null);
   const [systemRamMb, setSystemRamMb] = useState(0);
   const [version, setVersion] = useState("");
+  const [prefs, setPrefs] = useState(() => ({
+    intro: getPreference("intro"),
+    introSound: getPreference("introSound"),
+    reduceMotion: getPreference("reduceMotion"),
+    nativeFrame: getPreference("nativeFrame"),
+  }));
+  const setPref = (name: Preference, value: boolean) => {
+    setPreference(name, value);
+    setPrefs((p) => ({ ...p, [name]: value }));
+  };
 
   useEffect(() => {
     invoke<Config>("get_config").then(setConfig);
@@ -35,7 +54,7 @@ export default function Settings() {
   const save = (key: string, value: unknown) =>
     invoke("set_config", { key, value }).catch((err) => {
       console.error(err);
-      toast.danger("No se pudo guardar el ajuste");
+      toast.danger(t("No se pudo guardar el ajuste"));
     });
 
   // Update local state immediately; pass persist=false to skip the disk write.
@@ -76,8 +95,8 @@ export default function Settings() {
       await invoke("open_path", { path: app.installation_directory });
     } catch (err) {
       console.error(err);
-      toast.danger("No se pudo abrir la ruta", {
-        description: "Verificá que la carpeta exista y volvé a intentar.",
+      toast.danger(t("No se pudo abrir la carpeta"), {
+        description: t("Comprueba que la carpeta exista y vuelve a intentarlo."),
       });
     }
   };
@@ -93,14 +112,14 @@ export default function Settings() {
   };
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto">
+    <main className="screen-in min-w-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-5xl">
-        <PageHeader title="Ajustes" detail="Se guardan solos" />
-        <div className="px-8 pb-8 max-[60rem]:px-5">
+        <PageHeader title={t("Ajustes")} detail={t("Se guardan solos")} />
+        <div className="pieces px-8 pb-8 max-[60rem]:px-5">
           <SettingsGroup
             id="settings-game"
-            title="Juego"
-            description="Para todas las instancias. Cada una puede tener los suyos."
+            title={t("Juego")}
+            description={t("Para todas las instancias. Cada una puede tener los suyos.")}
           >
             <GameSettingsRows
               systemRamMb={systemRamMb}
@@ -118,20 +137,20 @@ export default function Settings() {
 
           <SettingsGroup id="settings-client" title="Client">
             <SwitchRow
-              label="Minimizar al jugar"
-              description="Minimiza el client cuando se inicia una instancia."
+              label={t("Minimizar al jugar")}
+              description={t("Minimiza el client cuando se inicia una instancia.")}
               isSelected={app.hide_on_launch}
               onChange={(selected) => set("app", "hide_on_launch", selected)}
             />
             <SettingRow
               stacked
-              label="Carpeta de instalación"
-              description="Donde se guardan el juego, Java, las instancias y sus archivos."
+              label={t("Carpeta de instalación")}
+              description={t("Donde se guardan el juego, Java, las instancias y sus archivos.")}
             >
               <div className="flex gap-1.5">
                 <Button
                   variant="tertiary"
-                  aria-label="Abrir la carpeta de instalación"
+                  aria-label={t("Abrir la carpeta de instalación")}
                   className="min-w-0 flex-1 justify-start bg-field hover:bg-field-hover"
                   onPress={() => void openInstallDir()}
                 >
@@ -144,31 +163,77 @@ export default function Settings() {
                   variant="secondary"
                   onPress={() => void chooseInstallDir()}
                 >
-                  Cambiar
+                  {t("Cambiar")}
                 </Button>
               </div>
             </SettingRow>
           </SettingsGroup>
 
+          <SettingsGroup id="settings-interface" title={t("Interfaz")}>
+            <SettingRow
+              label={t("Idioma")}
+              description={t("El client se recarga al cambiarlo.")}
+            >
+              <LanguagePicker />
+            </SettingRow>
+            <SwitchRow
+              label={t("Intro al abrir")}
+              description={t("La animación de la marca cada vez que abres el client.")}
+              isSelected={prefs.intro}
+              isDisabled={prefs.reduceMotion}
+              onChange={(value) => setPref("intro", value)}
+            />
+            <SwitchRow
+              label={t("Sonido de la intro")}
+              isSelected={prefs.introSound}
+              isDisabled={!prefs.intro || prefs.reduceMotion}
+              onChange={(value) => setPref("introSound", value)}
+            />
+            <SwitchRow
+              label={t("Marco del sistema")}
+              description={t(
+                "Usa la barra de título de tu sistema en lugar de la del client. Actívala si mover o cambiar el tamaño de la ventana falla.",
+              )}
+              isSelected={prefs.nativeFrame}
+              onChange={(value) => {
+                setPref("nativeFrame", value);
+                applyWindowFrame();
+              }}
+            />
+            <SwitchRow
+              label={t("Reducir animaciones")}
+              description={t(
+                "Quita la intro y los movimientos de la interfaz. Útil en equipos lentos o si el movimiento te molesta.",
+              )}
+              isSelected={prefs.reduceMotion}
+              onChange={(value) => {
+                setPref("reduceMotion", value);
+                applyMotion();
+              }}
+            />
+          </SettingsGroup>
+
           <SettingsGroup
             id="settings-network"
-            title="Conexión"
-            description="Si las descargas fallan, empezá por acá."
+            title={t("Conexión")}
+            description={t("Si las descargas fallan, empieza por aquí.")}
           >
             <SettingRow
               stacked
               label={
                 <span className="flex justify-between gap-4">
-                  Descargas simultáneas
+                  {t("Descargas simultáneas")}
                   <span className="tabular-nums">
                     {app.download_concurrency}
                   </span>
                 </span>
               }
-              description="Cuántos archivos se descargan a la vez. Bajalo si tu red es inestable."
+              description={t(
+                "Cuántos archivos se descargan a la vez. Bájalo si tu red es inestable.",
+              )}
             >
               <Slider
-                aria-label="Descargas simultáneas"
+                aria-label={t("Descargas simultáneas")}
                 minValue={1}
                 maxValue={64}
                 step={1}
@@ -182,30 +247,39 @@ export default function Settings() {
               </Slider>
             </SettingRow>
             <SwitchRow
-              label="DNS de Cloudflare (1.1.1.1)"
-              description="Resuelve las descargas por DNS-over-HTTPS. Activalo solo si la instalación falla por un DNS bloqueado o secuestrado por tu red."
+              label={t("DNS de Cloudflare (1.1.1.1)")}
+              description={t(
+                "Resuelve las descargas por DNS-over-HTTPS. Actívalo solo si la instalación falla por un DNS bloqueado o secuestrado por tu red.",
+              )}
               isSelected={app.cloudflare_dns}
               onChange={(selected) => set("app", "cloudflare_dns", selected)}
             />
             <SwitchRow
-              label="Forzar IPv4"
-              description="Ignora las direcciones IPv6 al descargar. Activalo si la instalación falla en tu red pero funciona con una VPN."
+              label={t("Forzar IPv4")}
+              description={t(
+                "Ignora las direcciones IPv6 al descargar. Actívalo si la instalación falla en tu red pero funciona con una VPN.",
+              )}
               isSelected={app.force_ipv4}
               onChange={(selected) => set("app", "force_ipv4", selected)}
             />
           </SettingsGroup>
 
-          <SettingsGroup id="settings-about" title="Acerca de">
+          <SettingsGroup id="settings-about" title={t("Acerca de")}>
             <SettingRow
               label={`Elysis Client ${version}`}
               description={
                 update.status === "downloading"
-                  ? `Descargando la versión ${update.version}: ${update.downloadProgress}%`
+                  ? t("Descargando la versión {version}: {progress}%", {
+                      version: update.version ?? "",
+                      progress: update.downloadProgress,
+                    })
                   : update.status === "downloaded"
-                    ? `La versión ${update.version} se instala al cerrar el client.`
+                    ? t("La versión {version} se instala al cerrar el client.", {
+                        version: update.version ?? "",
+                      })
                     : update.status === "checking"
-                      ? "Buscando actualizaciones…"
-                      : "Las actualizaciones se instalan solas."
+                      ? t("Buscando actualizaciones…")
+                      : t("Las actualizaciones se instalan solas.")
               }
             >
               <Button
@@ -213,18 +287,37 @@ export default function Settings() {
                 size="sm"
                 onPress={() => navigate("/credits")}
               >
-                Créditos y licencia
+                {t("Créditos y licencia")}
               </Button>
             </SettingRow>
             <SettingRow
-              label="Privacidad y datos"
-              description="Qué datos usa el client y para qué."
+              label={t("Registros")}
+              description={t(
+                "Lo que hizo el client en cada sesión. Si algo falla, este archivo ayuda a encontrar la causa.",
+              )}
+            >
+              <Button
+                variant="tertiary"
+                size="sm"
+                onPress={() =>
+                  void invoke("open_logs_folder").catch(() =>
+                    toast.danger(t("No se pudo abrir la carpeta")),
+                  )
+                }
+              >
+                <FolderOpenIcon />
+                {t("Abrir carpeta")}
+              </Button>
+            </SettingRow>
+            <SettingRow
+              label={t("Privacidad y datos")}
+              description={t("Qué datos usa el client y para qué.")}
             >
               <Link
                 href="https://elysiscreative.com/client/policies"
                 className="text-sm"
               >
-                Leer la política
+                {t("Leer la política")}
                 <Link.Icon />
               </Link>
             </SettingRow>

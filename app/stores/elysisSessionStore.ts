@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -33,7 +34,7 @@ export const useElysisSessionStore = create<ElysisSessionState>((set, get) => ({
       await invoke("login_elysis");
     } catch (e) {
       set({ loading: false });
-      toast.danger("No se pudo iniciar sesión con Elysis", {
+      toast.danger(t("No se pudo iniciar sesión con Elysis"), {
         description: String(e),
       });
     }
@@ -70,7 +71,7 @@ export const useElysisSessionStore = create<ElysisSessionState>((set, get) => ({
       type: "offline",
       minecraft: { name: newName, uuid: updated.accountUuid },
     });
-    toast(`Nombre actualizado a ${newName}`);
+    toast(t("Nombre actualizado a {name}", { name: newName }));
   },
 
   init: async () => {
@@ -86,7 +87,7 @@ export const useElysisSessionStore = create<ElysisSessionState>((set, get) => ({
         set({ loading: false });
         if (!payload.ok || !payload.data) {
           if (payload.error) {
-            toast.danger("No se pudo iniciar sesión con Elysis", {
+            toast.danger(t("No se pudo iniciar sesión con Elysis"), {
               description: payload.error,
             });
           }
@@ -94,9 +95,9 @@ export const useElysisSessionStore = create<ElysisSessionState>((set, get) => ({
         }
         set({ session: payload.data });
         toast(
-          `Sesión Elysis iniciada como ${
-            payload.data.displayName || payload.data.username
-          }`,
+          t("Sesión de Elysis iniciada como {name}", {
+            name: payload.data.displayName || payload.data.username,
+          }),
         );
       },
     );

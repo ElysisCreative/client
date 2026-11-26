@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { Button, cn } from "@heroui/react";
 import {
   DownloadIcon,
@@ -13,14 +14,22 @@ import {
 } from "~/utils/instanceStatus";
 
 const LABELS: Record<InstanceStatus, string> = {
-  available: "Instalar",
-  installed: "Jugar",
-  installing: "Instalando",
-  verifying: "Verificando",
-  launching: "Iniciando",
-  running: "Detener",
-  stopping: "Deteniendo",
+  available: t("Instalar"),
+  installed: t("Jugar"),
+  installing: t("Instalando"),
+  verifying: t("Verificando"),
+  launching: t("Iniciando"),
+  running: t("Detener"),
+  stopping: t("Deteniendo"),
 };
+
+/** Instalar, jugar o detener, según cómo esté la instancia. */
+export function runPrimaryAction(id: string, status: InstanceStatus) {
+  const store = useInstanceStore.getState();
+  if (status === "running") void store.stop(id);
+  else if (status === "installed") void store.launch(id);
+  else if (status === "available") void store.install(id);
+}
 
 /**
  * La acción principal de una instancia, igual en todas las pantallas: instalar,
@@ -51,12 +60,7 @@ export default function InstanceAction({
   const progress =
     working && activity && !activity.indeterminate ? activity.value : null;
 
-  const handlePress = () => {
-    const store = useInstanceStore.getState();
-    if (status === "running") void store.stop(id);
-    else if (status === "installed") void store.launch(id);
-    else if (status === "available") void store.install(id);
-  };
+  const handlePress = () => runPrimaryAction(id, status);
 
   return (
     <Button

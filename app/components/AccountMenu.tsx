@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useEffect, useState } from "react";
 import {
   Avatar,
@@ -97,11 +98,13 @@ export default function AccountMenu() {
         {selected ? (
           <Button
             variant="ghost"
-            aria-label={`Cuenta: ${selected.minecraft.name}`}
-            className="focus-inset group h-full max-w-56 justify-start gap-3 border-l border-surface-secondary px-4"
+            aria-label={t("Cuenta: {name}", { name: selected.minecraft.name })}
+            className="focus-inset group h-full max-w-56 justify-start gap-3 px-4 max-[68rem]:px-3"
           >
             <AccountAvatar account={selected} />
-            <span className="flex min-w-0 flex-col items-start gap-1 leading-none">
+            {/* Nombre y tipo como un bloque centrado con el avatar, con el
+                mismo interlineado que las filas del menú. */}
+            <span className="flex min-w-0 flex-col items-start max-[68rem]:hidden">
               <span className="max-w-full truncate text-sm">
                 {selected.minecraft.name}
               </span>
@@ -109,13 +112,14 @@ export default function AccountMenu() {
                 {typeLabel(selected)}
               </span>
             </span>
-            <ChevronDownIcon className="text-muted transition-transform group-aria-expanded:rotate-180" />
+            {/* HeroUI corre los íconos 2px hacia afuera: sin esto el borde derecho queda más angosto. */}
+            <ChevronDownIcon className="mx-0 text-muted transition-transform group-aria-expanded:rotate-180 max-[68rem]:hidden" />
           </Button>
         ) : (
-          <div className="flex items-center pr-4 pl-1">
+          <div className="flex items-center px-3">
             <Button className="button--marca">
               <LogInIcon />
-              {list.length ? "Elegir cuenta" : "Iniciar sesión"}
+              {list.length ? t("Elegir cuenta") : t("Iniciar sesión")}
             </Button>
           </div>
         )}
@@ -127,7 +131,7 @@ export default function AccountMenu() {
                   id="accounts-title"
                   className="px-2 pt-1.5 pb-2 text-sm text-muted"
                 >
-                  Jugar con
+                  {t("Jugar con")}
                 </Popover.Heading>
                 <ul className="max-h-60 overflow-y-auto">
                   {list.map((account) => {
@@ -169,7 +173,7 @@ export default function AccountMenu() {
                             <Button
                               variant="ghost"
                               isIconOnly
-                              aria-label={`Cambiar el nombre de ${name}`}
+                              aria-label={t("Cambiar el nombre de {name}", { name })}
                               className="h-12 w-11 text-muted hover:text-foreground"
                               onPress={() => {
                                 menu.close();
@@ -183,7 +187,7 @@ export default function AccountMenu() {
                           <Button
                             variant="ghost"
                             isIconOnly
-                            aria-label={`Quitar la cuenta ${name}`}
+                            aria-label={t("Quitar la cuenta {name}", { name })}
                             className="h-12 w-11 text-muted hover:text-danger-soft-foreground"
                             onPress={() => {
                               setRemoving(account);
@@ -202,17 +206,17 @@ export default function AccountMenu() {
             ) : (
               <div className="px-4 pt-4">
                 <Popover.Heading className="font-brand text-lg">
-                  Iniciá sesión para jugar
+                  {t("Inicia sesión para jugar")}
                 </Popover.Heading>
                 <p className="mt-1 text-sm text-muted">
-                  Se abre el navegador: el client nunca ve tu contraseña.
+                  {t("Se abre el navegador: el client nunca ve tu contraseña.")}
                 </p>
               </div>
             )}
 
             {showLogin ? (
               <section
-                aria-label="Agregar una cuenta"
+                aria-label={t("Agregar una cuenta")}
                 className={cn(
                   "flex flex-col gap-1.5 p-4",
                   list.length > 0 && "border-t border-separator",
@@ -235,7 +239,7 @@ export default function AccountMenu() {
                     onPress={loginElysis}
                   >
                     <Isotipo />
-                    Cuenta Elysis (offline)
+                    {t("Cuenta Elysis (offline)")}
                   </Button>
                 )}
                 <Button
@@ -245,13 +249,13 @@ export default function AccountMenu() {
                   onPress={() => loginMicrosoft("msa_devicecode")}
                 >
                   <QrCodeIcon />
-                  Microsoft, desde otro dispositivo
+                  {t("Microsoft, desde otro dispositivo")}
                 </Button>
                 {/* Login offline manual: solo en dev (en release la cuenta
                     offline llega por el handoff de Elysis). */}
                 {import.meta.env.DEV ? (
                   <TextField
-                    aria-label="Nombre offline"
+                    aria-label={t("Nombre offline")}
                     minLength={3}
                     maxLength={16}
                     value={offlineName}
@@ -262,7 +266,7 @@ export default function AccountMenu() {
                         <Label>Offline:</Label>
                       </InputGroup.Prefix>
                       <InputGroup.Input
-                        placeholder="Nombre"
+                        placeholder={t("Nombre")}
                         className="w-full"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") loginOffline();
@@ -273,7 +277,7 @@ export default function AccountMenu() {
                           variant="ghost"
                           size="sm"
                           isIconOnly
-                          aria-label="Iniciar offline"
+                          aria-label={t("Iniciar offline")}
                           onPress={loginOffline}
                         >
                           <ArrowRightIcon />
@@ -290,7 +294,7 @@ export default function AccountMenu() {
                   fullWidth
                   onPress={() => setAdding(true)}
                 >
-                  Agregar otra cuenta
+                  {t("Agregar otra cuenta")}
                 </Button>
               </div>
             )}
@@ -299,7 +303,7 @@ export default function AccountMenu() {
               <div className="flex items-center gap-3 border-t border-separator bg-surface py-2 pr-2 pl-4">
                 <Isotipo className="h-5 w-4 shrink-0 text-accent" />
                 <p className="min-w-0 flex-1 truncate text-xs text-muted">
-                  Sesión de Elysis:{" "}
+                  {t("Sesión de Elysis:")}{" "}
                   <span className="text-foreground">
                     {session.displayName || session.username}
                   </span>
@@ -310,7 +314,7 @@ export default function AccountMenu() {
                   onPress={() => void useElysisSessionStore.getState().logout()}
                 >
                   <LogOutIcon />
-                  Salir
+                  {t("Salir")}
                 </Button>
               </div>
             ) : null}
@@ -321,14 +325,15 @@ export default function AccountMenu() {
       {session ? <ElysisNameModal session={session} state={nameModal} /> : null}
       <ConfirmDialog
         state={removeDialog}
-        title={`¿Quitar a ${removing?.minecraft.name ?? ""}?`}
-        confirm="Quitar cuenta"
+        title={t("¿Quitar a {name}?", { name: removing?.minecraft.name ?? "" })}
+        confirm={t("Quitar cuenta")}
         onConfirm={() =>
           removing && useAuthStore.getState().logout(removing.minecraft.uuid)
         }
       >
-        Para volver a jugar con esta cuenta vas a tener que iniciar sesión de
-        nuevo. Tus instancias y mundos no se tocan.
+        {t(
+          "Para volver a jugar con esta cuenta tendrás que iniciar sesión de nuevo. Tus instancias y mundos no se tocan.",
+        )}
       </ConfirmDialog>
     </>
   );

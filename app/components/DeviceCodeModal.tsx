@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useEffect } from "react";
 import { Button, Link, Modal, toast, useOverlayState } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
@@ -21,7 +22,7 @@ export default function DeviceCodeModal() {
   const copy = () =>
     navigator.clipboard
       .writeText(deviceCodeData?.user_code ?? "")
-      .then(() => toast("Código copiado"))
+      .then(() => toast(t("Código copiado")))
       .catch(() => {
         // Ignore clipboard errors
       });
@@ -38,25 +39,26 @@ export default function DeviceCodeModal() {
         <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
-            <Modal.Heading>Entrar con un código</Modal.Heading>
+            <Modal.Heading>{t("Entrar con un código")}</Modal.Heading>
           </Modal.Header>
           {deviceCodeData ? (
             <Modal.Body className="flex items-stretch gap-6">
               <div className="flex min-w-0 flex-1 flex-col">
                 <p>
-                  Escaneá el QR o abrí{" "}
+                  {t("Escanea el QR o abre")}{" "}
                   <Link
                     href={deviceCodeData.verification_uri}
                     className="inline break-words"
                   >
                     {deviceCodeData.verification_uri.replace(/^https?:\/\/(www\.)?/, "")}
                   </Link>{" "}
-                  en cualquier dispositivo, iniciá sesión con Microsoft e
-                  ingresá este código:
+                  {t(
+                    "en cualquier dispositivo, inicia sesión con Microsoft e ingresa este código:",
+                  )}
                 </p>
                 <button
                   type="button"
-                  aria-label={`Copiar el código ${deviceCodeData.user_code}`}
+                  aria-label={t("Copiar el código {code}", { code: deviceCodeData.user_code })}
                   onClick={() => void copy()}
                   className="focus-inset mt-5 flex cursor-pointer items-center justify-between gap-3 bg-default px-4 py-4 text-foreground transition-colors hover:bg-segment"
                 >
@@ -66,7 +68,7 @@ export default function DeviceCodeModal() {
                   <CopyIcon className="size-4 text-muted" />
                 </button>
                 <p className="mt-2 text-xs">
-                  Ya está copiado. Esta ventana se cierra sola cuando entrás.
+                  {t("Ya está copiado. Esta ventana se cierra sola cuando entres.")}
                 </p>
               </div>
               <QRCodeSVG
@@ -77,7 +79,7 @@ export default function DeviceCodeModal() {
           ) : null}
           <Modal.Footer>
             <Button slot="close" variant="ghost">
-              Cancelar
+              {t("Cancelar")}
             </Button>
           </Modal.Footer>
         </Modal.Dialog>
