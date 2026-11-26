@@ -3,7 +3,7 @@ import BannedIcon from "~/components/icons/providers/BannedIcon";
 
 export const PROVIDERS_LIST = [
   {
-    id: "crysis-launcher",
+    id: "elysis-creative",
     name: "Elysis Creative",
     icon: ElysisIsotipo,
   },
