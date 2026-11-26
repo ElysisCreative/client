@@ -48,7 +48,7 @@ Proyecto <100 archivos de código: ver STRUCTURE + WHERE TO LOOK. Hotspots por t
 - Tipos de ruta generados: `import type { Route } from "./+types/<route>"` (requiere `react-router typegen`, incluido en `pnpm typecheck`).
 - pnpm como package manager (workspace config presente). Nada de npm/yarn.
 - Estado no-persistente en localStorage: `selectedProvider`, códigos de instancia (`instance-code:<launcher>:<id>`, vía `instanceCodes`).
-- `@hostmylauncher/tauri` se instala desde git (rev fija en `package.json`) y compila con `prepare`: debe seguir en `allowBuilds` de `pnpm-workspace.yaml`. Las revisiones de `hostmylauncher` y `hostmylauncher-tauri` en `src-tauri/Cargo.toml` deben corresponder al mismo commit del bridge.
+- `@hostmylauncher/tauri` se instala desde git (rev fija en `package.json`) y compila con `prepare`: debe seguir en `allowBuilds` de `pnpm-workspace.yaml`. Las revisiones de `hostmylauncher` y `hostmylauncher-tauri` en `src-tauri/Cargo.toml` deben corresponder al mismo commit del bridge. Al cambiar la `rev`, revisar que en `pnpm-lock.yaml` la `resolution` del paquete conserve `path: /packages/tauri`: pnpm 11 a veces la pierde, y sin ella el CI (`--frozen-lockfile`) instala la raíz del repo, sin `dist`, y el build falla con "failed to resolve import @hostmylauncher/tauri". En local no se nota si la instalación no es congelada.
 
 ## ANTI-PATTERNS (THIS PROJECT)
 
