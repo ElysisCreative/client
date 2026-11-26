@@ -575,7 +575,7 @@ async fn fetch_minecraft_profile(access_token: &str) -> Result<Value, String> {
     .and_then(|s| s.iter().find(|s| s["state"] == "ACTIVE"))
     .and_then(|s| s["base64"].as_str())
   {
-    if let Ok(avatar) = get_skin_face(active_b64.to_string()) {
+    if let Ok(avatar) = skin_face(active_b64) {
       profile["avatar"] = json!(avatar);
     }
   }
@@ -584,11 +584,16 @@ async fn fetch_minecraft_profile(access_token: &str) -> Result<Value, String> {
 }
 
 #[command]
-pub fn get_skin_face(skin_base64: String) -> Result<String, String> {
+pub async fn get_skin_face(skin_base64: String) -> Result<String, String> {
+  skin_face(&skin_base64)
+}
+
+/// The 8×8 face (with the hat layer) scaled to 64×64, as base64 PNG.
+fn skin_face(skin_base64: &str) -> Result<String, String> {
   use base64::{engine::general_purpose::STANDARD, Engine as _};
   use image::{imageops, DynamicImage, ImageFormat};
 
-  let bytes = STANDARD.decode(&skin_base64).map_err(|e| e.to_string())?;
+  let bytes = STANDARD.decode(skin_base64).map_err(|e| e.to_string())?;
   let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
 
   let face = img.crop_imm(8, 8, 8, 8);

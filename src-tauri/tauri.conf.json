@@ -22,7 +22,7 @@
         "minHeight": 512,
         "resizable": true,
         "fullscreen": false,
-        "decorations": true,
+        "decorations": false,
         "theme": "Dark",
         "backgroundColor": "#000"
       }
@@ -48,6 +48,14 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["gstreamer1.0-plugins-good"]
+      },
+      "rpm": {
+        "depends": ["gstreamer1-plugins-good"]
+      }
     }
   },
   "plugins": {

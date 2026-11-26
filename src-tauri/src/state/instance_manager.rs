@@ -43,6 +43,10 @@ pub struct InstalledInstance {
   pub created_at: Option<String>,
   #[serde(default)]
   pub last_played: Option<String>,
+  /// Seconds with the game open, summed over every session since this field
+  /// exists (older sessions weren't measured). Added when the game closes.
+  #[serde(default)]
+  pub play_time_secs: u64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -136,6 +140,7 @@ impl InstanceManager {
       memory_max,
       created_at: Some(Utc::now().to_rfc3339()),
       last_played: None,
+      play_time_secs: 0,
     };
     self.instances.insert(instance.id.clone(), instance.clone());
     self.save();
@@ -155,6 +160,15 @@ impl InstanceManager {
           .join(", ")
       )
     })
+  }
+
+  /// Adds a finished session to the instance's play time and saves it.
+  pub fn add_play_time(&mut self, id: &str, secs: u64) -> Option<InstalledInstance> {
+    let instance = self.instances.get_mut(id)?;
+    instance.play_time_secs = instance.play_time_secs.saturating_add(secs);
+    let updated = instance.clone();
+    self.save();
+    Some(updated)
   }
 
   pub fn update_instance_settings(

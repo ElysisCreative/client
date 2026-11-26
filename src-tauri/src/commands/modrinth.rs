@@ -25,8 +25,10 @@ pub struct InstalledMod {
   pub enabled: bool,
 }
 
+/// Async so the directory read runs off the main thread: a sync command blocks
+/// the webview (the "Contenido" tab stuttered while it loaded).
 #[command]
-pub fn get_installed_mods(
+pub async fn get_installed_mods(
   state: State<'_, AppState>,
   instance_id: String,
   project_type: String,
@@ -81,7 +83,7 @@ pub fn get_installed_mods(
 }
 
 #[command]
-pub fn toggle_mod(
+pub async fn toggle_mod(
   state: State<'_, AppState>,
   bridge: State<'_, Bridge>,
   instance_id: String,
@@ -118,7 +120,7 @@ pub fn toggle_mod(
 }
 
 #[command]
-pub fn delete_mod(
+pub async fn delete_mod(
   state: State<'_, AppState>,
   bridge: State<'_, Bridge>,
   instance_id: String,

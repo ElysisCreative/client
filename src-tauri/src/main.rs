@@ -74,7 +74,22 @@ fn main() {
         .build(),
     )
     .plugin(
+      // Session log: `<app log dir>/session.log`, plus the terminal. Info and
+      // up, with our own code and the provider bridge at Debug. Before this
+      // the default (Trace, one 40 KB file) filled with websocket chatter and
+      // rotated every few seconds, so nothing useful survived.
       tauri_plugin_log::Builder::new()
+        .clear_targets()
+        .targets([
+          tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+          tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
+            file_name: Some("session".into()),
+          }),
+        ])
+        .level(log::LevelFilter::Info)
+        .level_for("elysis_client", log::LevelFilter::Debug)
+        .level_for("hostmylauncher_tauri", log::LevelFilter::Debug)
+        .level_for("hostmylauncher", log::LevelFilter::Debug)
         .filter(|metadata| {
           !matches!(
             metadata.target(),
@@ -83,6 +98,9 @@ fn main() {
               | "reqwest::connect"
           )
         })
+        .max_file_size(4 * 1024 * 1024)
+        .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
+        .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
         .build(),
     )
     .plugin(tauri_plugin_shell::init())
@@ -149,6 +167,7 @@ fn main() {
       list_instances,
       update_instance_settings,
       open_path,
+      commands::open_logs_folder,
       launch_instance,
       stop_instance,
       get_running_instances,
@@ -199,7 +218,7 @@ const PROVIDERS: [&str; 2] = ["crysis-launcher", "ban-game-launcher"];
 /// The bridge keeps no list of installations: it asks `AppState::locator`.
 fn hostmylauncher_bridge(app_state: &state::AppState) -> hostmylauncher_tauri::Bridge {
   // Same "Conexión" setting the Minecraft download uses; read once at startup.
-  let concurrency = get_config()
+  let concurrency = read_config()
     .get("app")
     .and_then(|app| app.get("download_concurrency"))
     .and_then(|value| value.as_u64())
