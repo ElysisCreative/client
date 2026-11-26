@@ -418,6 +418,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     if (generation !== reloadGeneration) return;
     const installed = new Map(listInstalled.map((i) => [i.id, i]));
     set({ installed, remote: withCodeResolved(remote), loading: false });
+    void resolveOffCatalog(providerId, generation);
   },
   init: () => {
     if (initialized) {
@@ -510,6 +511,28 @@ function toRemote(list: InstanceDto[], launcherId: string): Instance[] {
 }
 
 /** Public catalog plus the instances added through an access code. */
+/**
+ * Instaladas que no están en el catálogo público (privadas o retiradas): se
+ * piden por id o con su código guardado, para que el carrusel tenga sus datos
+ * reales (requisitos, acceso). Las que el proveedor ya no tiene quedan con los
+ * datos locales (`installedAsInstance`).
+ */
+async function resolveOffCatalog(providerId: ProviderId, generation: number) {
+  const { installed, remote } = useInstanceStore.getState();
+  const listed = new Set(remote.map((i) => i.id));
+  for (const local of installed.values()) {
+    if (listed.has(local.id)) continue;
+    if (local.launcher_id && local.launcher_id !== providerId) continue;
+    try {
+      const instance = await getRemoteInstance(local.id);
+      if (generation !== reloadGeneration) return;
+      if (instance) useInstanceStore.getState().addRemote(instance);
+    } catch (err) {
+      console.warn(`No se pudo traer ${local.id} del proveedor`, err);
+    }
+  }
+}
+
 function withCodeResolved(list: Instance[]): Instance[] {
   const ids = new Set(list.map((i) => i.id));
   return [...list, ...[...byCode.values()].filter((i) => !ids.has(i.id))];

@@ -141,6 +141,7 @@ export const EN: Record<string, string> = {
   "Ficha": "Specs",
   "Ficha técnica": "Specs",
   "Forzar IPv4": "Force IPv4",
+  "Fuera del catálogo": "Off the catalog",
   "Guardado": "Saved",
   "Guardando…": "Saving…",
   "Guardar nombre": "Save name",

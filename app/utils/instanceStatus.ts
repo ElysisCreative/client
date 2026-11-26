@@ -43,6 +43,39 @@ const LOADER_LABELS: Record<LoaderType, string> = {
   legacyfabric: "Legacy Fabric",
 };
 
+/**
+ * Una instancia instalada que el catálogo no trae, armada con sus datos
+ * locales. Los requisitos no se conocen: no se muestran (ni bloquean nada,
+ * lanzar vuelve a consultar al proveedor).
+ */
+export function installedAsInstance(
+  local: InstalledInstance,
+  provider: string,
+): Instance {
+  return {
+    id: local.id,
+    provider: local.launcher_id ?? provider,
+    slug: local.slug,
+    title: local.title,
+    minecraft_version: local.minecraft_version,
+    server: "",
+    loader: {
+      type: local.loader_type,
+      build: local.loader_build,
+      enable: !!local.loader_type,
+    },
+    locked: false,
+    users: { noPremium: true },
+    java_version: local.java_version,
+    sugested_ram: local.sugested_ram,
+    icon: local.icon ?? "",
+    landscape: local.landscape ?? "",
+    poster: "",
+    animation: "",
+    offCatalog: true,
+  };
+}
+
 export const loaderLabel = (loader?: LoaderType | "" | null) =>
   loader ? (LOADER_LABELS[loader] ?? loader) : "Vanilla";
 
