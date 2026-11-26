@@ -15,8 +15,8 @@ importers:
         specifier: ^3.2.6
         version: 3.2.6(tailwindcss@4.3.1)
       '@hostmylauncher/tauri':
-        specifier: github:HostMyLauncher/hostmylauncher-tauri#0028b8974b14a69b889da4636ceef671a83039dc&path:/packages/tauri
-        version: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/0028b8974b14a69b889da4636ceef671a83039dc#path:/packages/tauri
+        specifier: github:HostMyLauncher/hostmylauncher-tauri#842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753&path:/packages/tauri
+        version: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753#path:/packages/tauri
       '@react-router/fs-routes':
         specifier: ^8.2.0
         version: 8.2.0(@react-router/dev@8.2.0(react-router@8.1.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(typescript@6.0.3)(vite@8.1.0(@types/node@25.9.4)(jiti@2.7.0)))(typescript@6.0.3)
@@ -297,8 +297,8 @@ packages:
     peerDependencies:
       hono: ^4
 
-  '@hostmylauncher/tauri@https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/0028b8974b14a69b889da4636ceef671a83039dc#path:/packages/tauri':
-    resolution: {gitHosted: true, integrity: sha512-MwjAbz7+IDd2UU5nCmFy7ovfN40M8jtzX6bF8acwjRpkXN8pgqtmyP2a6Rg2ngT6S+RYVlx19rlRoZbpTCeUhA==, tarball: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/0028b8974b14a69b889da4636ceef671a83039dc, path: /packages/tauri}
+  '@hostmylauncher/tauri@https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753#path:/packages/tauri':
+    resolution: {gitHosted: true, integrity: sha512-4hqJlL0XM9LMVOLAf0kiKlPSYG4dyGZyjuQkDDucxYRUQHc55t40QSgsNqS6tSxIKxsH4+dCGFYJB9Juh6LyNw==, tarball: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753}
     version: 0.1.0
 
   '@hypothesi/tauri-mcp-cli@0.13.0':
@@ -2343,7 +2343,7 @@ snapshots:
     dependencies:
       hono: 4.13.8
 
-  '@hostmylauncher/tauri@https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/0028b8974b14a69b889da4636ceef671a83039dc#path:/packages/tauri':
+  '@hostmylauncher/tauri@https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753#path:/packages/tauri':
     dependencies:
       '@tauri-apps/api': 2.11.1
 

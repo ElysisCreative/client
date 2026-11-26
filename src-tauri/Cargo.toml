@@ -57,8 +57,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # HostMyLauncher API + instance file engine, and its Tauri bridge (IPC plugin
 # used by the frontend through @hostmylauncher/tauri). Same rs revision as the
 # bridge, so both share one Client type.
-hostmylauncher = { git = "https://github.com/HostMyLauncher/hostmylauncher-rs", rev = "61058fd995e356e9472cdcda9170ca9bde2e30b4" }
-hostmylauncher-tauri = { git = "https://github.com/HostMyLauncher/hostmylauncher-tauri", rev = "0028b8974b14a69b889da4636ceef671a83039dc", features = ["plugin"] }
+hostmylauncher = { git = "https://github.com/HostMyLauncher/hostmylauncher-rs", rev = "3df87cc71d7af5e5d392d7906eb5f101fb652b1d" }
+hostmylauncher-tauri = { git = "https://github.com/HostMyLauncher/hostmylauncher-tauri", rev = "842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753", features = ["plugin"] }
 
 # MCP Bridge — solo en modo dev. No se compila ni shippea en release.
 # Se habilita con `--features dev-mcp` (incluido en `pnpm dev`).
