@@ -107,6 +107,11 @@ interface Instance {
   landscape: string;
   poster: string;
   animation: string;
+  /**
+   * Instalada pero fuera del catálogo del proveedor (privada o retirada), sin
+   * sus datos remotos todavía: armada con lo que guarda la instalación.
+   */
+  offCatalog?: boolean;
 }
 
 interface InstalledInstance {

@@ -27,6 +27,7 @@ import { instanceCodes } from "~/utils/hostmylauncher";
 import {
   formatLastPlayed,
   formatPlayTime,
+  installedAsInstance,
   loaderLabel,
   STATUS_LABELS,
   useInstanceStatus,
@@ -153,16 +154,19 @@ function Hero({
     { label: t("Tiempo jugado"), value: formatPlayTime(local?.play_time_secs) },
     {
       label: t("Acceso"),
-      value:
-        instance.locked && !instanceCodes.get(instance.provider, instance.id)
+      value: instance.offCatalog
+        ? t("Fuera del catálogo")
+        : instance.locked && !instanceCodes.get(instance.provider, instance.id)
           ? t("Con código")
           : t("Abierta"),
     },
     {
       label: t("Cuentas"),
-      value: instance.users.noPremium
-        ? t("Microsoft y offline")
-        : t("Solo Microsoft"),
+      value: instance.offCatalog
+        ? "—"
+        : instance.users.noPremium
+          ? t("Microsoft y offline")
+          : t("Solo Microsoft"),
     },
   ];
 
@@ -370,8 +374,22 @@ export default function Home() {
   const selectedId = useLaunchTarget((s) => s.selectedId);
   const select = useLaunchTarget((s) => s.select);
 
-  const instances = useInstanceStore((s) => s.remote);
+  const remote = useInstanceStore((s) => s.remote);
   const installed = useInstanceStore((s) => s.installed);
+  const provider = useInstanceStore((s) => s.provider);
+  // El catálogo más lo instalado que no figura en él (privadas, retiradas):
+  // si está en el disco, se puede elegir y jugar desde el carrusel.
+  const instances = useMemo(() => {
+    const listed = new Set(remote.map((i) => i.id));
+    const extra = [...installed.values()]
+      .filter(
+        (local) =>
+          !listed.has(local.id) &&
+          (!local.launcher_id || local.launcher_id === provider),
+      )
+      .map((local) => installedAsInstance(local, provider));
+    return extra.length ? [...remote, ...extra] : remote;
+  }, [remote, installed, provider]);
   const loading = useInstanceStore((s) => s.loading);
 
   const [filter, setFilter] = useState<Filter>("all");
