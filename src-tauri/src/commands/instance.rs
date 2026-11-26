@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use std::time::{Duration, Instant};
 use tauri::Emitter;
 use tauri::{command, AppHandle, State};
 
@@ -483,17 +482,10 @@ pub async fn install_minecraft(
   let app_ev = app.clone();
   let id_ev = instance_id.clone();
   let mc_version_ev = instance.minecraft_version.clone();
+  // mc-core (0.4.2+) already coalesces progress: at most every 100 ms per
+  // kind, newest value, finished stages and other events right away. Each
+  // event here becomes one webview event.
   tokio::spawn(async move {
-    // mc-core reports every file (thousands for assets). Each event is run on
-    // the webview's main thread, so a flood of them stalls the UI: progress
-    // goes out at most every PROGRESS_EVERY, the last value is held and sent
-    // before the next stage (or when the download ends), never dropped.
-    const PROGRESS_EVERY: Duration = Duration::from_millis(100);
-    const SPEED_EVERY: Duration = Duration::from_millis(500);
-    let mut last_progress: Option<Instant> = None;
-    let mut last_speed: Option<Instant> = None;
-    let mut held: Option<ProgressPayload> = None;
-
     let emit = |payload: ProgressPayload| {
       app_ev.emit("minecraft-progress", payload).ok();
     };
@@ -506,82 +498,59 @@ pub async fn install_minecraft(
     };
 
     while let Some(event) = rx.recv().await {
-      // Counted progress (download/check) may wait; anything else flushes it.
-      let counted = match event {
+      match event {
         LaunchEvent::Progress {
           downloaded,
           total,
           kind,
-        } => Some((downloaded as usize, total.max(1) as usize, Download, kind)),
+        } => emit(ProgressPayload {
+          values: [downloaded as usize, total.max(1) as usize],
+          method: Download,
+          indeterminate: false,
+          data: data(kind),
+        }),
         LaunchEvent::Check {
           current,
           total,
           kind,
-        } => Some((current as usize, total.max(1) as usize, Check, kind)),
-        LaunchEvent::Speed(bps) => {
-          if last_speed.is_none_or(|at| at.elapsed() >= SPEED_EVERY) {
-            last_speed = Some(Instant::now());
-            app_ev
-              .emit(
-                "download-speed",
-                DownloadSpeedPayload {
-                  bps,
-                  instance_id: Some(id_ev.clone()),
-                },
-              )
-              .ok();
-          }
-          continue;
-        }
-        other => {
-          if let Some(payload) = held.take() {
-            emit(payload);
-          }
-          match other {
-            LaunchEvent::Extract(name) => emit(ProgressPayload {
-              values: [0, 0],
-              method: Extract,
-              indeterminate: true,
-              data: data(name),
-            }),
-            LaunchEvent::Patch(msg) => emit(ProgressPayload {
-              values: [0, 0],
-              method: Patch,
-              indeterminate: true,
-              data: data(msg),
-            }),
-            LaunchEvent::GameDownloadFinished => {
-              ilog!("Minecraft descargado para la instancia {}", id_ev);
-              app_ev.emit("minecraft-done", id_ev.clone()).ok();
-            }
-            LaunchEvent::Error(msg) => {
-              ilog_err!("[mc-core] {}", msg);
-            }
-            _ => {}
-          }
-          None
-        }
-      };
-
-      if let Some((current, total, method, kind)) = counted {
-        let payload = ProgressPayload {
-          values: [current, total],
-          method,
+        } => emit(ProgressPayload {
+          values: [current, total.max(1)],
+          method: Check,
           indeterminate: false,
           data: data(kind),
-        };
-        let done = current >= total;
-        if done || last_progress.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY) {
-          held = None;
-          last_progress = Some(Instant::now());
-          emit(payload);
-        } else {
-          held = Some(payload);
+        }),
+        LaunchEvent::Extract(name) => emit(ProgressPayload {
+          values: [0, 0],
+          method: Extract,
+          indeterminate: true,
+          data: data(name),
+        }),
+        LaunchEvent::Patch(msg) => emit(ProgressPayload {
+          values: [0, 0],
+          method: Patch,
+          indeterminate: true,
+          data: data(msg),
+        }),
+        LaunchEvent::Speed(bps) => {
+          app_ev
+            .emit(
+              "download-speed",
+              DownloadSpeedPayload {
+                bps,
+                instance_id: Some(id_ev.clone()),
+              },
+            )
+            .ok();
         }
+        LaunchEvent::GameDownloadFinished => {
+          ilog!("Minecraft descargado para la instancia {}", id_ev);
+          app_ev.emit("minecraft-done", id_ev.clone()).ok();
+        }
+        LaunchEvent::Error(msg) => {
+          ilog_err!("[mc-core] {}", msg);
+        }
+        _ => {}
       }
-    }
-    if let Some(payload) = held.take() {
-      emit(payload);
     }
   });
 
