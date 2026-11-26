@@ -301,7 +301,7 @@ packages:
       hono: ^4
 
   '@hostmylauncher/tauri@https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753#path:/packages/tauri':
-    resolution: {gitHosted: true, integrity: sha512-4hqJlL0XM9LMVOLAf0kiKlPSYG4dyGZyjuQkDDucxYRUQHc55t40QSgsNqS6tSxIKxsH4+dCGFYJB9Juh6LyNw==, tarball: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753}
+    resolution: {gitHosted: true, integrity: sha512-4hqJlL0XM9LMVOLAf0kiKlPSYG4dyGZyjuQkDDucxYRUQHc55t40QSgsNqS6tSxIKxsH4+dCGFYJB9Juh6LyNw==, tarball: https://codeload.github.com/HostMyLauncher/hostmylauncher-tauri/tar.gz/842c88c9db969c2e4f1b6a4d276fbe2ecb5e6753, path: /packages/tauri}
     version: 0.1.0
 
   '@hypothesi/tauri-mcp-cli@0.13.0':
