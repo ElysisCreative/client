@@ -24,6 +24,7 @@ app/
 | Ruta nueva | Crear archivo en `routes/` + registrar en `routes.ts` (dentro de `layout`) | Tipos: `./+types/<nombre>` |
 | Evento del backend | `stores/*` → `listen()` de `@tauri-apps/api/event` | `init()` de cada store es quien suscribe |
 | Toasts | `toast` de `@heroui/react` (`.danger`, `.success`) | Copy en español, con `t()` |
+| Avisar que algo terminó | `utils/notify.ts` (`notifyDone`) | Notificación del sistema si la ventana no tiene foco; si lo tiene, un toast. Hoy: al terminar una instalación nueva |
 | Textos e idioma | `i18n.ts` + `i18n.en.ts` | `t("Texto en español", { var })`; toda clave nueva va al diccionario. Cambiar de idioma recarga |
 | Invocar backend | `invoke()` de `@tauri-apps/api/core` | Args en camelCase (Tauri mapea a snake_case) |
 | Barra superior y cuentas | `components/TopBar.tsx`, `AccountMenu.tsx`, `WindowControls.tsx` | Es la barra de la ventana (`decorations: false`, se arrastra con `data-tauri-drag-region`); «Marco del sistema» en Ajustes vuelve a la nativa. El menú de cuentas se abre también con el evento `open-main-menu` |

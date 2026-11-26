@@ -12,6 +12,7 @@ import {
   type ProviderId,
 } from "~/data/providers.data";
 import { requestInstanceCode } from "~/utils/instanceCodeRequest";
+import { notifyDone } from "~/utils/notify";
 import type { InstanceDto } from "@hostmylauncher/tauri";
 import {
   bridgeErrorMessage,
@@ -39,8 +40,10 @@ interface InstanceStore {
   addRemote: (instance: Instance) => void;
   launch: (id: string) => Promise<boolean>;
   stop: (id: string) => Promise<boolean>;
+  /** `launching`: the sync that runs before every launch, not an install. */
   install: (
     id: string,
+    options?: { launching?: boolean },
   ) => Promise<{ instance?: Instance; code?: string | null } | never>;
   checkAndOnlyInstall: (
     scope: "minecraft" | "instance",
@@ -142,7 +145,7 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
     set({ pendingLaunch: [...get().pendingLaunch, id] });
 
     try {
-      const { instance } = await get().install(id);
+      const { instance } = await get().install(id, { launching: true });
       if (!instance) return false;
 
       if (account.type === "offline" && !instance.users.noPremium) {
@@ -202,8 +205,9 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       return false;
     }
   },
-  install: (id: string) =>
+  install: (id: string, { launching = false } = {}) =>
     marked("installing", id, async () => {
+      const wasInstalled = get().installed.has(id);
       const failed = (description: string) => {
         toast.danger(t("No se pudo instalar la instancia"), { description });
         return {};
@@ -291,6 +295,13 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
       } catch (err) {
         console.error(err);
         return failed(errorText(err, t("No se pudo instalar Minecraft.")));
+      }
+      // Solo una instalación nueva: no la sincronización previa a jugar.
+      if (!wasInstalled && !launching) {
+        void notifyDone(
+          t("Instalación lista"),
+          t("{title} está lista para jugar.", { title: remote.title }),
+        );
       }
       return { instance: remote, code };
     }),
