@@ -95,7 +95,8 @@ impl InstanceManager {
     sugested_ram: Option<u32>,
     memory_max: Option<String>,
   ) -> Result<InstalledInstance, String> {
-    // Both IDs become folder names: refuse anything that could leave instances/.
+    // The ID becomes the folder name (and both go into provider API paths):
+    // refuse anything that could leave instances/.
     if !safe_folder_name(&launcher_id) || !safe_folder_name(&id) {
       return Err("Identificador de instancia inválido".into());
     }
@@ -116,8 +117,10 @@ impl InstanceManager {
       return Ok(updated);
     }
 
-    // One folder per provider instance: slugs can collide, IDs cannot.
-    let path = get_instances_dir().join(&launcher_id).join(&id);
+    // One folder per instance, by ID: slugs can collide, HostMyLauncher IDs
+    // can't (not even across providers). Installs made before this keep their
+    // `<launcher>/<id>` folder: the path is stored whole in instances.json.
+    let path = get_instances_dir().join(&id);
     fs::create_dir_all(&path).map_err(|e| format!("No se pudo crear la carpeta: {}", e))?;
 
     let instance = InstalledInstance {
