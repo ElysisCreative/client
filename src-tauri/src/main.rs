@@ -12,7 +12,6 @@ use commands::elysis_auth::*;
 use commands::graphics::*;
 use commands::instance::*;
 use commands::modrinth::*;
-use commands::news::*;
 use commands::skin::*;
 use commands::*;
 use std::sync::atomic::Ordering;
@@ -195,7 +194,6 @@ fn main() {
       get_minecraft_profile,
       get_skin_face,
       // logout,
-      get_news,
       upload_skin_to_mojang,
       load_skin_index,
       load_skin_data_url,
