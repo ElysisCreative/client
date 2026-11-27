@@ -31,10 +31,13 @@ use tokio::net::TcpListener;
 use super::auth::offline_uuid;
 
 // Base de elysis-web: dev → Next local; release → producción.
+// Producción con `www`: el apex redirige (308) a www, y reqwest borra el
+// `Authorization` al seguir una redirección a otro host, así que el bearer de
+// /api/client/me no llegaría.
 #[cfg(debug_assertions)]
 const BASE_URL: &str = "http://localhost:3000";
 #[cfg(not(debug_assertions))]
-const BASE_URL: &str = "https://elysiscreative.com";
+const BASE_URL: &str = "https://www.elysiscreative.com";
 
 pub(crate) const KEYRING_SERVICE: &str = "ElysisClient";
 const KEYRING_USER: &str = "elysis-session";
