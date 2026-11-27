@@ -2,10 +2,13 @@ use oauth2::PkceCodeChallenge;
 use reqwest::Client;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{command, Emitter, Manager};
+
+use super::account_tokens::{self, MsTokens};
 
 const CLIENT_ID: &str = "09944520-8ecd-45b4-955d-264697e427db";
 const REDIRECT_URI_DEEPLINK: &str = "https://elysiscreative.com/client-auth/callback";
@@ -17,6 +20,25 @@ static PKCE_VERIFIER: Mutex<Option<String>> = Mutex::new(None);
 // id; the polling loop stops as soon as the current generation no longer matches
 // its own (i.e. it was cancelled or superseded by a newer attempt).
 static DEVICE_SESSION: AtomicU64 = AtomicU64::new(0);
+
+// Un refresco por cuenta a la vez: dos llamadas cruzadas mandarían el mismo
+// refresh token a Microsoft. La segunda espera a la primera.
+static REFRESH_LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
+  LazyLock::new(Default::default);
+
+// Vencimiento del último access token emitido en esta ejecución, por uuid. La
+// llamada que esperó el lock trae del frontend el vencimiento viejo; con este
+// ve que el token ya se renovó y no vuelve a refrescar.
+static ISSUED_EXPIRY: LazyLock<Mutex<HashMap<String, i64>>> = LazyLock::new(Default::default);
+
+fn refresh_lock(uuid: &str) -> Arc<tokio::sync::Mutex<()>> {
+  REFRESH_LOCKS
+    .lock()
+    .unwrap()
+    .entry(uuid.to_string())
+    .or_default()
+    .clone()
+}
 
 fn emit_login_result(app: &tauri::AppHandle, payload: serde_json::Value) {
   if let Some(w) = app.get_webview_window("main") {
@@ -267,18 +289,31 @@ async fn poll_device_token(
   }
 }
 
+/// Refresca la sesión de una cuenta de Microsoft. Los tokens salen del
+/// llavero por `uuid` (o de `legacy`, si la cuenta aún los tiene en
+/// localStorage) y los nuevos vuelven al llavero desde `build_account`.
 #[command]
 pub async fn refresh_account(
   app: tauri::AppHandle,
-  access_token: String,
-  refresh_token: String,
+  uuid: String,
+  legacy: Option<MsTokens>,
   access_token_expires_at: Option<i64>,
   force: Option<bool>,
 ) -> Result<Value, String> {
   let force = force.unwrap_or(false);
+  let lock = refresh_lock(&uuid);
+  let _guard = lock.lock().await;
+  // Tokens leídos ya con el lock: si otra llamada acaba de refrescar, son los nuevos.
+  let MsTokens {
+    access_token,
+    refresh_token,
+    ..
+  } = account_tokens::resolve(&uuid, legacy).await?;
+  let issued = ISSUED_EXPIRY.lock().unwrap().get(&uuid).copied();
+  let expires_at = access_token_expires_at.max(issued);
 
   if !force {
-    if let Some(exp) = access_token_expires_at {
+    if let Some(exp) = expires_at {
       let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| e.to_string())?
@@ -498,14 +533,25 @@ async fn build_account(
   let client_token =
     hex::encode(&Sha256::digest(format!("{}{}", mc_access_token, now).as_bytes())[..16]);
 
-  Ok(json!({
+  let uuid = profile["id"].as_str().ok_or("No profile id")?.to_string();
+  let tokens = MsTokens {
+    access_token: mc_access_token,
+    refresh_token: ms_refresh_token.to_string(),
+    client_token: Some(client_token),
+  };
+  // Los tokens van al llavero; solo si falla viajan en la cuenta, para que el
+  // frontend los guarde en localStorage como antes.
+  let fallback = account_tokens::persist(&uuid, tokens).await;
+  ISSUED_EXPIRY
+    .lock()
+    .unwrap()
+    .insert(uuid.clone(), mc_expires_at);
+
+  let mut account = json!({
       "type": "microsoft",
       "minecraft": {
           "name": profile["name"],
-          "uuid": profile["id"],
-          "access_token": mc_access_token,
-          "client_token": client_token,
-          "refresh_token": ms_refresh_token,
+          "uuid": uuid,
           "access_token_expires_at": mc_expires_at,
           "user_properties": "{}",
           "xboxAccount": {
@@ -519,7 +565,14 @@ async fn build_account(
               "avatar": profile["avatar"]
           }
       }
-  }))
+  });
+  if let Some(tokens) = fallback {
+    let minecraft = &mut account["minecraft"];
+    minecraft["access_token"] = json!(tokens.access_token);
+    minecraft["refresh_token"] = json!(tokens.refresh_token);
+    minecraft["client_token"] = json!(tokens.client_token);
+  }
+  Ok(account)
 }
 
 async fn fetch_with_base64(client: &Client, items: &[Value]) -> Vec<Value> {
@@ -627,8 +680,12 @@ fn skin_face(skin_base64: &str) -> Result<String, String> {
 }
 
 #[command]
-pub async fn get_minecraft_profile(access_token: String) -> Result<Value, String> {
-  let profile = fetch_minecraft_profile(&access_token).await?;
+pub async fn get_minecraft_profile(
+  uuid: String,
+  legacy: Option<MsTokens>,
+) -> Result<Value, String> {
+  let tokens = account_tokens::resolve(&uuid, legacy).await?;
+  let profile = fetch_minecraft_profile(&tokens.access_token).await?;
   Ok(json!({
       "name": profile["name"],
       "uuid": profile["id"],

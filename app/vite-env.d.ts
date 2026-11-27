@@ -43,6 +43,8 @@ interface MinecraftSkin {
 interface Account {
   type: "microsoft" | "offline";
   minecraft: {
+    // Tokens de Microsoft: viven en el llavero del sistema (Rust los lee por
+    // uuid). Solo aparecen aquí si el llavero falló; ver `legacyTokens`.
     access_token?: string;
     client_token?: string;
     uuid: string;

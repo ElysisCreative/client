@@ -6,6 +6,7 @@ mod linux_appimage;
 mod logger;
 mod state;
 
+use commands::account_tokens::*;
 use commands::auth::*;
 use commands::config::*;
 use commands::elysis_auth::*;
@@ -191,6 +192,8 @@ fn main() {
       logout_elysis,
       set_elysis_minecraft_name,
       refresh_account,
+      migrate_account_tokens,
+      delete_account_tokens,
       get_minecraft_profile,
       get_skin_face,
       // logout,

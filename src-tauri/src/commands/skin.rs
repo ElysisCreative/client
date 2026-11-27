@@ -7,6 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::command;
 
+use super::account_tokens::{self, MsTokens};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkinMeta {
@@ -220,8 +222,10 @@ pub async fn delete_skin(uuid: String, id: String) -> Result<(), String> {
 pub async fn upload_skin_to_mojang(
   data_url: String,
   arm_style: String,
-  access_token: String,
+  uuid: String,
+  legacy: Option<MsTokens>,
 ) -> Result<Option<serde_json::Value>, String> {
+  let access_token = account_tokens::resolve(&uuid, legacy).await?.access_token;
   let base64_data = data_url.split(",").nth(1).ok_or("dataUrl inválido")?;
 
   let bytes = STANDARD.decode(base64_data).map_err(|e| e.to_string())?;
