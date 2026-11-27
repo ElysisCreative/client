@@ -36,7 +36,7 @@ const BASE_URL: &str = "http://localhost:3000";
 #[cfg(not(debug_assertions))]
 const BASE_URL: &str = "https://elysiscreative.com";
 
-const KEYRING_SERVICE: &str = "ElysisClient";
+pub(crate) const KEYRING_SERVICE: &str = "ElysisClient";
 const KEYRING_USER: &str = "elysis-session";
 // Margen para que el usuario complete el login en el navegador.
 const CALLBACK_TIMEOUT_SECS: u64 = 300;

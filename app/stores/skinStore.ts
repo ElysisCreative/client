@@ -1,7 +1,7 @@
 import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import { useAuthStore } from "./authStore";
+import { legacyTokens, useAuthStore } from "./authStore";
 import { generateSkinPreview } from "~/utils/skinPreview";
 
 export type ArmStyle = "wide" | "slim";
@@ -256,8 +256,7 @@ export const useSkinStore = create<SkinStore>((set, get) => ({
     if (!skin) return { ok: false, error: t("Skin no encontrada") };
 
     const account = useAuthStore.getState().getSelected();
-    const accessToken = account?.minecraft?.access_token;
-    if (!account || account.type !== "microsoft" || !accessToken) {
+    if (!account || account.type !== "microsoft") {
       return {
         ok: false,
         error: t("Necesitas una cuenta de Microsoft para cambiar la skin"),
@@ -271,7 +270,9 @@ export const useSkinStore = create<SkinStore>((set, get) => ({
         {
           dataUrl: skin.dataUrl,
           armStyle: skin.armStyle,
-          accessToken,
+          // El token lo lee Rust del llavero por uuid.
+          uuid: account.minecraft.uuid,
+          legacy: legacyTokens(account),
         },
       );
     } catch (e: any) {

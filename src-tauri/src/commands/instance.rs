@@ -20,6 +20,7 @@ use minecraft_java_rs_core::{
 };
 use tokio::sync::mpsc;
 
+use crate::commands::account_tokens::{self, MsTokens};
 use crate::commands::auth::offline_uuid;
 use crate::commands::config::read_config;
 use crate::ilog;
@@ -119,12 +120,19 @@ pub async fn launch_instance(
   instance_id: String,
   username: String,
   uuid: String,
-  access_token: String,
+  offline: bool,
+  legacy: Option<MsTokens>,
   xbox_account: Option<XboxAccount>,
   user_properties: Option<String>,
   state: State<'_, AppState>,
   bridge: State<'_, Bridge>,
 ) -> Result<(), String> {
+  // El token de Minecraft sale del llavero por uuid: el frontend no lo tiene.
+  let access_token = if offline {
+    None
+  } else {
+    Some(account_tokens::resolve(&uuid, legacy).await?.access_token)
+  };
   // Held until the process is registered in `running`, which then keeps
   // provider operations off the instance while the game is open.
   let reservation = state.reserve(&bridge, &instance_id)?;
@@ -191,12 +199,8 @@ pub async fn launch_instance(
     instance.loader_type
   );
 
-  let is_offline = access_token.is_empty();
-  let effective_token = if is_offline {
-    "0".to_string()
-  } else {
-    access_token
-  };
+  let is_offline = access_token.is_none();
+  let effective_token = access_token.unwrap_or_else(|| "0".to_string());
   let effective_uuid = if is_offline {
     offline_uuid(&username)
   } else {

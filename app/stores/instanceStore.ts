@@ -2,7 +2,7 @@ import { t } from "~/i18n";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useAuthStore } from "./authStore";
+import { legacyTokens, useAuthStore } from "./authStore";
 import { useActivityStore } from "./activityStore";
 import { toast } from "@heroui/react";
 import {
@@ -117,9 +117,8 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
   },
   launch: async (id: string) => {
     const account = useAuthStore.getState().getSelected();
-    const accessToken = account?.minecraft?.access_token;
 
-    if (!account || (account.type !== "offline" && !accessToken)) {
+    if (!account) {
       const toastOptions = {
         description: t("Elige una cuenta para continuar."),
         actionProps: {
@@ -159,7 +158,9 @@ export const useInstanceStore = create<InstanceStore>((set, get) => ({
         instanceId: instance.id,
         username: account.minecraft.name,
         uuid: account.minecraft.uuid,
-        accessToken: accessToken ?? "",
+        // El token lo lee Rust del llavero por uuid.
+        offline: account.type === "offline",
+        legacy: legacyTokens(account),
         xboxAccount: account.minecraft.xboxAccount,
         userProperties: account.minecraft.user_properties,
       });
