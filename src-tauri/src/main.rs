@@ -204,6 +204,8 @@ fn main() {
       update_skin,
       delete_skin,
       open_instance_folder,
+      list_instance_logs,
+      read_instance_log,
       #[cfg(feature = "dev-screenshot")]
       commands::dev::dev_screenshot,
     ])

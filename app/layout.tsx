@@ -7,6 +7,7 @@ import { useInstanceStore } from "./stores/instanceStore";
 import { useAuthStore } from "./stores/authStore";
 import { useElysisSessionStore } from "./stores/elysisSessionStore";
 import { useActivityStore } from "./stores/activityStore";
+import { useLogStore } from "./stores/logStore";
 import CodeModal from "./components/CodeModal";
 import DeviceCodeModal from "./components/DeviceCodeModal";
 import FirstTimeModal from "./components/FirstTimeModal";
@@ -32,6 +33,7 @@ export default function Layout() {
     useElysisSessionStore.getState().init();
     useInstanceStore.getState().init();
     useActivityStore.getState().init();
+    useLogStore.getState().init();
     void initMotion();
     applyWindowFrame();
 

@@ -35,6 +35,20 @@ lazy_static! {
   static ref MC_LOG_LEVEL_RE: Regex = Regex::new(r"\[([^\]/]+)/([A-Z]+)\]").unwrap();
 }
 
+/// Nivel de una línea de log de Minecraft (`[Render thread/WARN]`), si lo trae.
+fn log_level(line: &str) -> Option<&'static str> {
+  MC_LOG_LEVEL_RE
+    .captures_iter(line)
+    .find_map(|caps| match caps.get(2)?.as_str() {
+      "DEBUG" => Some("debug"),
+      "WARN" => Some("warn"),
+      "ERROR" => Some("error"),
+      "FATAL" => Some("fatal"),
+      "INFO" => Some("info"),
+      _ => None,
+    })
+}
+
 #[derive(Debug, Deserialize)]
 struct ForgeVersionJson {
   #[serde(rename = "mainClass")]
@@ -281,21 +295,7 @@ pub async fn launch_instance(
       match event {
         LaunchEvent::Data(line) => {
           log_buf.push(line.clone());
-          let log_type = MC_LOG_LEVEL_RE
-            .captures_iter(&line)
-            .find_map(|caps| {
-              let level = caps.get(2)?.as_str();
-              match level {
-                "DEBUG" => Some("debug"),
-                "WARN" => Some("warn"),
-                "ERROR" => Some("error"),
-                "FATAL" => Some("fatal"),
-                "INFO" => Some("info"),
-                _ => None,
-              }
-            })
-            .unwrap_or("info")
-            .to_string();
+          let log_type = log_level(&line).unwrap_or("info").to_string();
           app_ev
             .emit(
               "instance-log",
@@ -738,4 +738,102 @@ pub fn keeps_window_open(state: State<'_, AppState>, bridge: State<'_, Bridge>) 
 #[command]
 pub fn get_running_instances(state: State<'_, AppState>) -> Vec<String> {
   state.running.lock().unwrap().keys().cloned().collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceLogFile {
+  pub name: String,
+  pub size: u64,
+  /// Última modificación, en milisegundos desde epoch.
+  pub modified: i64,
+}
+
+fn instance_logs_dir(id: &str, state: &State<'_, AppState>) -> Result<PathBuf, String> {
+  let manager = state.instances.lock().unwrap();
+  Ok(manager.get_instance(id)?.path.join("logs"))
+}
+
+/// Archivos de `<instancia>/logs/` (`.log` y `.log.gz`), el más nuevo primero.
+#[command]
+pub async fn list_instance_logs(
+  id: String,
+  state: State<'_, AppState>,
+) -> Result<Vec<InstanceLogFile>, String> {
+  let dir = instance_logs_dir(&id, &state)?;
+  let Ok(entries) = fs::read_dir(&dir) else {
+    return Ok(vec![]);
+  };
+  let mut files: Vec<InstanceLogFile> = entries
+    .flatten()
+    .filter_map(|entry| {
+      let name = entry.file_name().to_string_lossy().into_owned();
+      if !(name.ends_with(".log") || name.ends_with(".log.gz")) {
+        return None;
+      }
+      let meta = entry.metadata().ok().filter(|m| m.is_file())?;
+      let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+      Some(InstanceLogFile {
+        name,
+        size: meta.len(),
+        modified,
+      })
+    })
+    .collect();
+  files.sort_by(|a, b| b.modified.cmp(&a.modified));
+  Ok(files)
+}
+
+/// Lee un archivo de `<instancia>/logs/` (descomprime los `.gz`) y lo devuelve
+/// por líneas con su nivel. Las líneas sin nivel (trazas de error) heredan el
+/// de la anterior.
+#[command]
+pub async fn read_instance_log(
+  id: String,
+  name: String,
+  state: State<'_, AppState>,
+) -> Result<Vec<elysis_client::InstanceLogPayload>, String> {
+  if name.contains(['/', '\\']) || name.contains("..") {
+    return Err(format!("Nombre de archivo inválido: '{}'", name));
+  }
+  let path = instance_logs_dir(&id, &state)?.join(&name);
+
+  tokio::task::spawn_blocking(move || {
+    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+    let bytes = if name.ends_with(".gz") {
+      use std::io::Read;
+      let mut out = Vec::new();
+      flate2::read::GzDecoder::new(&bytes[..])
+        .read_to_end(&mut out)
+        .map_err(|e| e.to_string())?;
+      out
+    } else {
+      bytes
+    };
+
+    let text = String::from_utf8_lossy(&bytes);
+    let mut level = "info";
+    Ok(
+      text
+        .lines()
+        .map(|line| {
+          if let Some(found) = log_level(line) {
+            level = found;
+          }
+          elysis_client::InstanceLogPayload {
+            instance_id: id.clone(),
+            log_type: level.to_string(),
+            content: line.to_string(),
+          }
+        })
+        .collect(),
+    )
+  })
+  .await
+  .map_err(|e| e.to_string())?
 }
