@@ -23,6 +23,8 @@ interface AuthState {
   ) => Promise<void>;
   logout: (uuid: string) => void;
   replaceAccount: (oldUuid: string, account: Account) => void;
+  /** Marca `skin` como la activa del perfil de la cuenta y recalcula su avatar. */
+  setProfileSkin: (uuid: string, skin: MinecraftSkin) => Promise<void>;
   select: (uuid: string) => Promise<void>;
   getSelected: () => Account | undefined;
   init: () => Promise<void>;
@@ -89,6 +91,33 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const selected = wasSelected ? account.minecraft.uuid : get().selected;
     set({ accounts, selected });
     saveAccounts({ selected, accounts });
+  },
+  setProfileSkin: async (uuid, skin) => {
+    let avatar: string | undefined;
+    if (skin.base64) {
+      avatar = await invoke<string>("get_skin_face", {
+        skinBase64: skin.base64,
+      }).catch(() => undefined);
+    }
+    const account = get().accounts.get(uuid);
+    if (!account) return;
+    const profile = account.minecraft.profile ?? { skins: [], capes: [] };
+    const skins = [
+      ...profile.skins
+        .filter((s) => s.id !== skin.id)
+        .map((s) => ({ ...s, state: "INACTIVE" })),
+      { ...skin, state: "ACTIVE" },
+    ];
+    const accounts = new Map(get().accounts);
+    accounts.set(uuid, {
+      ...account,
+      minecraft: {
+        ...account.minecraft,
+        profile: { ...profile, skins, avatar: avatar ?? profile.avatar },
+      },
+    });
+    set({ accounts });
+    saveAccounts({ selected: get().selected, accounts });
   },
   select: async (uuid) => {
     const selectedAcc = get().accounts.get(uuid);
