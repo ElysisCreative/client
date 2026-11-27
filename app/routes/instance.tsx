@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
   Button,
   cn,
   Input,
+  ListBox,
+  Select,
   Spinner,
   Switch,
   Tabs,
@@ -29,6 +30,7 @@ import {
 } from "lucide-react";
 import type { Route } from "./+types/instance";
 import { getRemoteInstance, useInstanceStore } from "~/stores/instanceStore";
+import { useInstanceLogs } from "~/stores/logStore";
 import { EmptyState } from "~/components/brand";
 import ConfirmDialog from "~/components/ConfirmDialog";
 import InstanceCover from "~/components/InstanceCover";
@@ -48,6 +50,17 @@ import {
 import { formatMb, mbFromString } from "~/utils/memory";
 
 type SectionId = "overview" | "content" | "logs" | "settings";
+
+/** Clave del selector de Registros para la sesión en vivo (no es un archivo). */
+const LIVE_LOGS = "\0live";
+
+type InstanceLogFile = { name: string; size: number; modified: number };
+
+const formatFileSize = (bytes: number) =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : formatMb(Math.round((bytes / 1024 / 1024) * 10) / 10);
+
 type SettingsSaveStatus = "idle" | "saving" | "saved" | "error";
 
 const SECTIONS = [
@@ -92,8 +105,13 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
   const tabChanged = useRef(false);
   const [mods, setMods] = useState<InstalledMod[]>([]);
   const [modsLoading, setModsLoading] = useState(false);
-  const [logs, setLogs] = useState<InstanceLogPayload[]>([]);
-  const [logCount, setLogCount] = useState(0);
+  const liveLogs = useInstanceLogs(id);
+  // Qué se ve en Registros: la sesión en vivo o un archivo de `logs/`.
+  const [logSource, setLogSource] = useState<string>(LIVE_LOGS);
+  const [logFiles, setLogFiles] = useState<InstanceLogFile[]>([]);
+  const [fileLogs, setFileLogs] = useState<InstanceLogPayload[] | null>(null);
+  const logs = logSource === LIVE_LOGS ? liveLogs : (fileLogs ?? []);
+  const logCount = liveLogs.length;
   const [systemRamMb, setSystemRamMb] = useState(8192);
   const [settings, setSettings] = useState<GameSettings | null>(null);
   const [settingsSaveStatus, setSettingsSaveStatus] =
@@ -195,32 +213,53 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
     setShowScrollToBottom(!autoScrollLogs.current);
-  }, [activeSection, logCount]);
+  }, [activeSection, logs.length]);
 
   useEffect(() => {
     if (settings) settingsRef.current = settings;
   }, [settings]);
 
+  useEffect(() => setLogSource(LIVE_LOGS), [id]);
+
+  // Archivos de `logs/`: se releen al abrir la pestaña y cuando el juego se
+  // abre o se cierra (Minecraft rota `latest.log` al arrancar).
   useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    setLogs([]);
-    setLogCount(0);
-
-    listen<InstanceLogPayload>("instance-log", (event) => {
-      if (event.payload.instanceId !== id) return;
-      setLogCount((count) => count + 1);
-      setLogs((current) => [...current, event.payload]);
-    }).then((cleanup) => {
-      if (disposed) cleanup();
-      else unlisten = cleanup;
-    });
-
+    if (activeSection !== "logs" || !installed) return;
+    let cancelled = false;
+    invoke<InstanceLogFile[]>("list_instance_logs", { id })
+      .then((files) => {
+        if (!cancelled) setLogFiles(files);
+      })
+      .catch((error) => console.error("list_instance_logs failed", error));
     return () => {
-      disposed = true;
-      unlisten?.();
+      cancelled = true;
     };
-  }, [id]);
+  }, [activeSection, id, installed?.id, isRunning]);
+
+  useEffect(() => {
+    autoScrollLogs.current = true;
+    if (logSource === LIVE_LOGS) {
+      setFileLogs(null);
+      return;
+    }
+    let cancelled = false;
+    setFileLogs(null);
+    invoke<InstanceLogPayload[]>("read_instance_log", { id, name: logSource })
+      .then((lines) => {
+        if (!cancelled) setFileLogs(lines);
+      })
+      .catch((error) => {
+        console.error("read_instance_log failed", error);
+        if (cancelled) return;
+        toast.danger(t("No se pudo leer el archivo de registros"), {
+          description: String(error),
+        });
+        setLogSource(LIVE_LOGS);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, logSource]);
 
   const loadMods = async () => {
     setModsLoading(true);
@@ -791,9 +830,50 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
 
         {installed && activeSection === "logs" ? (
           <section
-            aria-label={t("Registros en vivo")}
-            className="relative flex min-h-0 flex-1 flex-col"
+            aria-label={t("Registros")}
+            className="relative flex min-h-0 flex-1 flex-col gap-1.5"
           >
+            <Select
+              aria-label={t("Registros a mostrar")}
+              className="w-72 max-w-full"
+              selectedKey={logSource}
+              onSelectionChange={(key) => {
+                if (key !== null) setLogSource(String(key));
+              }}
+            >
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id={LIVE_LOGS} textValue={t("Sesión actual")}>
+                    {t("Sesión actual")}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  {logFiles.map((file) => (
+                    <ListBox.Item
+                      key={file.name}
+                      id={file.name}
+                      textValue={file.name}
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">{file.name}</span>
+                        <span className="text-xs text-muted">
+                          {new Date(file.modified).toLocaleString(dateLocale, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                          {" · "}
+                          {formatFileSize(file.size)}
+                        </span>
+                      </span>
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
             <div
               ref={terminalRef}
               onScroll={handleLogsScroll}
@@ -801,11 +881,17 @@ export default function InstanceManager({ params }: Route.ComponentProps) {
               role="log"
               aria-live="off"
             >
-              {logs.length === 0 ? (
+              {logSource !== LIVE_LOGS && fileLogs === null ? (
+                <div className="grid h-full place-items-center">
+                  <Spinner size="sm" />
+                </div>
+              ) : logs.length === 0 ? (
                 <p className="grid h-full place-items-center font-sans text-sm text-muted">
-                  {isRunning
-                    ? t("Esperando nuevos mensajes…")
-                    : t("Inicia la instancia para ver sus registros.")}
+                  {logSource !== LIVE_LOGS
+                    ? t("El archivo está vacío.")
+                    : isRunning
+                      ? t("Esperando nuevos mensajes…")
+                      : t("Inicia la instancia para ver sus registros.")}
                 </p>
               ) : (
                 <div
