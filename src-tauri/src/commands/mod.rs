@@ -6,7 +6,6 @@ pub mod elysis_auth;
 pub mod graphics;
 pub mod instance;
 pub mod modrinth;
-pub mod news;
 pub mod skin;
 
 use std::sync::OnceLock;
