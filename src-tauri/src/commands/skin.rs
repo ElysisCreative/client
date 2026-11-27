@@ -16,6 +16,11 @@ pub struct SkinMeta {
   pub created_at: i64,
   #[serde(default)]
   pub preview_url: Option<String>,
+  /// URL de textura en Mojang (textures.minecraft.net) de esta skin, si se
+  /// importó del perfil o se subió desde el launcher. Sirve para saber cuál
+  /// está en uso y no importar dos veces la misma.
+  #[serde(default)]
+  pub texture_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -28,6 +33,11 @@ pub struct SavedSkin {
   pub data_url: String,
   #[serde(default)]
   pub preview_url: Option<String>,
+  /// URL de textura en Mojang (textures.minecraft.net) de esta skin, si se
+  /// importó del perfil o se subió desde el launcher. Sirve para saber cuál
+  /// está en uso y no importar dos veces la misma.
+  #[serde(default)]
+  pub texture_url: Option<String>,
 }
 
 /// Carpeta de skins de una cuenta concreta: `<app>/skins/<uuid>/`.
@@ -102,6 +112,7 @@ pub async fn load_all_skins(uuid: String) -> Vec<SavedSkin> {
         created_at: meta.created_at,
         data_url: bytes_to_data_url(&bytes),
         preview_url: meta.preview_url,
+        texture_url: meta.texture_url,
       })
     })
     .collect()
@@ -114,6 +125,7 @@ pub async fn add_skin(
   arm_style: String,
   data_url: String,
   preview_url: Option<String>,
+  texture_url: Option<String>,
 ) -> Result<SavedSkin, String> {
   let created_at = Utc::now().timestamp_millis();
   let suffix: String = rand::thread_rng()
@@ -135,6 +147,7 @@ pub async fn add_skin(
     arm_style: arm_style.clone(),
     created_at,
     preview_url: preview_url.clone(),
+    texture_url: texture_url.clone(),
   });
   write_index(&uuid, &metas)?;
 
@@ -145,6 +158,7 @@ pub async fn add_skin(
     created_at,
     data_url,
     preview_url,
+    texture_url,
   })
 }
 
@@ -156,6 +170,7 @@ pub async fn update_skin(
   arm_style: Option<String>,
   data_url: Option<String>,
   preview_url: Option<String>,
+  texture_url: Option<String>,
 ) -> Result<(), String> {
   let mut metas = read_index(&uuid);
   for meta in metas.iter_mut() {
@@ -168,6 +183,9 @@ pub async fn update_skin(
       }
       if let Some(preview_url) = &preview_url {
         meta.preview_url = Some(preview_url.clone());
+      }
+      if let Some(texture_url) = &texture_url {
+        meta.texture_url = Some(texture_url.clone());
       }
     }
   }
@@ -196,12 +214,14 @@ pub async fn delete_skin(uuid: String, id: String) -> Result<(), String> {
   write_index(&uuid, &metas)
 }
 
+/// Sube la skin y devuelve la skin que queda activa en el perfil
+/// (`{ id, state, url, variant }`), tal como responde Mojang.
 #[command]
 pub async fn upload_skin_to_mojang(
   data_url: String,
   arm_style: String,
   access_token: String,
-) -> Result<(), String> {
+) -> Result<Option<serde_json::Value>, String> {
   let base64_data = data_url.split(",").nth(1).ok_or("dataUrl inválido")?;
 
   let bytes = STANDARD.decode(base64_data).map_err(|e| e.to_string())?;
@@ -231,7 +251,15 @@ pub async fn upload_skin_to_mojang(
     .map_err(|e| e.to_string())?;
 
   if res.status().is_success() {
-    Ok(())
+    // La respuesta es el perfil actualizado; si no se puede leer, la subida
+    // igual funcionó.
+    let profile: serde_json::Value = res.json().await.unwrap_or_default();
+    Ok(
+      profile["skins"]
+        .as_array()
+        .and_then(|skins| skins.iter().find(|s| s["state"] == "ACTIVE"))
+        .cloned(),
+    )
   } else {
     let status = res.status().to_string();
     let body = res.text().await.unwrap_or_default();

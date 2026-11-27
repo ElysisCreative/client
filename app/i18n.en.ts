@@ -300,6 +300,7 @@ export const EN: Record<string, string> = {
   "Sin jugar todavía": "Not played yet",
   "Sin registrar": "Not recorded",
   "Skin aplicada a tu cuenta de Microsoft": "Skin applied to your Microsoft account",
+  "Skin de Mojang": "Mojang skin",
   "Skin no encontrada": "Skin not found",
   "Solo cuentas de Microsoft": "Microsoft accounts only",
   "Solo las cuentas de Microsoft pueden cambiar su skin. Puedes guardar skins aquí y aplicarlas cuando entres con una.": "Only Microsoft accounts can change their skin. You can save skins here and apply them when you sign in with one.",

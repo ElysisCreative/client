@@ -249,11 +249,22 @@ export default function Skins() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const profileSkinUrl = account?.minecraft.profile?.skins.find(
+    (s) => s.state === "ACTIVE",
+  )?.url;
+
   // Recarga la biblioteca de la cuenta seleccionada al entrar y al cambiarla.
   useEffect(() => {
     setSelectedId(null);
     void useSkinStore.getState().load();
   }, [selected]);
+
+  // El perfil se refresca después de entrar (o se cambió la skin fuera del
+  // launcher): suma esa skin a la biblioteca y la marca en uso.
+  useEffect(() => {
+    if (useSkinStore.getState().uuid === selected)
+      void useSkinStore.getState().syncProfileSkin();
+  }, [selected, profileSkinUrl]);
 
   const skin =
     skins.find((s) => s.id === selectedId) ??
