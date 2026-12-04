@@ -128,6 +128,13 @@ fn main() {
       }
     })
     .setup(|app| {
+      // El permiso del MCP bridge solo existe si el plugin está compilado,
+      // así que no puede ir en capabilities/default.json.
+      #[cfg(all(debug_assertions, feature = "dev-mcp"))]
+      app.add_capability(
+        r#"{"identifier":"dev-mcp","windows":["main"],"permissions":["mcp-bridge:default"]}"#,
+      )?;
+
       // Build the `main` window in code (it's marked `"create": false` in
       // tauri.conf.json so it isn't auto-created) only to attach an
       // on_navigation handler: external http/https links are opened in the
