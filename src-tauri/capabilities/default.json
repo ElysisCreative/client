@@ -26,7 +26,6 @@
     "dialog:allow-save",
     "notification:default",
     "process:allow-restart",
-    "hostmylauncher:default",
-    "mcp-bridge:default"
+    "hostmylauncher:default"
   ]
 }

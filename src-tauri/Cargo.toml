@@ -63,7 +63,7 @@ hostmylauncher-tauri = { git = "https://github.com/HostMyLauncher/hostmylauncher
 
 # MCP Bridge — solo en modo dev. No se compila ni shippea en release.
 # Se habilita con `--features dev-mcp` (incluido en `pnpm dev`).
-tauri-plugin-mcp-bridge = "0.13"
+tauri-plugin-mcp-bridge = { version = "0.13", optional = true }
 
 # Dev-only screenshot capture. Compiled in ONLY when the `dev-screenshot`
 # feature is enabled (e.g. `tauri dev --features dev-screenshot`); never part
@@ -75,7 +75,7 @@ raw-window-handle = { version = "0.6", optional = true }
 
 [features]
 dev-screenshot = ["dep:xcap", "dep:windows", "dep:raw-window-handle"]
-dev-mcp = []
+dev-mcp = ["dep:tauri-plugin-mcp-bridge"]
 
 # GL probe (`has_hardware_acceleration`). Same version Tauri already uses.
 [target.'cfg(target_os = "linux")'.dependencies]
